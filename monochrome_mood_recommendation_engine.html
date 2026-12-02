@@ -1,0 +1,2341 @@
+<!DOCTYPE html>
+<html lang="en" class="dark">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>VIBE // ENGINE — Hyper-Specific Mood Recommendation System</title>
+  <!-- Tailwind CSS CDN -->
+  <script src="https://cdn.tailwindcss.com"></script>
+  <!-- Google Fonts: Space Grotesk, Syne & JetBrains Mono -->
+  <link rel="preconnect" href="https://fonts.googleapis.com">
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+  <link href="https://fonts.googleapis.com/css2?family=JetBrains+Mono:ital,wght@0,400;0,600;0,700;1,400&family=Space+Grotesk:wght@400;500;600;700&family=Syne:wght@700;800&display=swap" rel="stylesheet">
+  <!-- Tone.js for subtle monochrome UI clicks -->
+  <script src="https://cdnjs.cloudflare.com/ajax/libs/tone/14.8.49/Tone.js"></script>
+
+  <script>
+    tailwind.config = {
+      theme: {
+        extend: {
+          fontFamily: {
+            sans: ['Space Grotesk', 'sans-serif'],
+            display: ['Syne', 'sans-serif'],
+            mono: ['JetBrains Mono', 'monospace'],
+          },
+          colors: {
+            mono: {
+              black: '#050505',
+              ink: '#0D0D0D',
+              ash: '#1A1A1A',
+              steel: '#2E2E2E',
+              mist: '#9E9E9E',
+              paper: '#F5F5F3',
+              white: '#FFFFFF',
+            }
+          }
+        }
+      }
+    }
+  </script>
+
+  <style>
+    :root {
+      --bg-primary: #050505;
+      --text-primary: #FFFFFF;
+      --border-color: #262626;
+    }
+
+    * {
+      box-sizing: border-box;
+      selection-background-color: #FFFFFF;
+      selection-color: #050505;
+    }
+
+    ::selection {
+      background: #FFFFFF;
+      color: #050505;
+    }
+
+    body {
+      background-color: #050505;
+      color: #FFFFFF;
+      font-family: 'Space Grotesk', sans-serif;
+      overflow-x: hidden;
+      margin: 0;
+    }
+
+    /* Subtle architectural grid and noise overlay */
+    .swiss-grid-bg {
+      background-size: 48px 48px;
+      background-image: 
+        linear-gradient(to right, rgba(255, 255, 255, 0.045) 1px, transparent 1px),
+        linear-gradient(to bottom, rgba(255, 255, 255, 0.045) 1px, transparent 1px);
+    }
+
+    .noise-overlay {
+      pointer-events: none;
+      position: fixed;
+      inset: 0;
+      z-index: 90;
+      opacity: 0.035;
+      background-image: url("data:image/svg+xml,%3Csvg viewBox='0 0 200 200' xmlns='http://www.w3.org/2000/svg'%3E%3Cfilter id='noiseFilter'%3E%3CfeTurbulence type='fractalNoise' baseFrequency='0.85' numOctaves='3' stitchTiles='stitch'/%3E%3C/filter%3E%3Crect width='100%25' height='100%25' filter='url(%23noiseFilter)'/%3E%3C/svg%3E");
+    }
+
+    /* Signature Button-Expansion Clone Layer */
+    #button-expander {
+      position: fixed;
+      z-index: 9999;
+      pointer-events: none;
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      overflow: hidden;
+      will-change: top, left, width, height, border-radius, background-color, color;
+      transition: 
+        top 0.62s cubic-bezier(0.83, 0, 0.17, 1),
+        left 0.62s cubic-bezier(0.83, 0, 0.17, 1),
+        width 0.62s cubic-bezier(0.83, 0, 0.17, 1),
+        height 0.62s cubic-bezier(0.83, 0, 0.17, 1),
+        border-radius 0.62s cubic-bezier(0.83, 0, 0.17, 1),
+        opacity 0.32s cubic-bezier(0.4, 0, 0.2, 1);
+    }
+
+    /* High contrast brutalist interactive card & button hover */
+    .brutal-btn {
+      position: relative;
+      overflow: hidden;
+      transition: transform 0.2s cubic-bezier(0.16, 1, 0.3, 1),
+                  background-color 0.2s ease,
+                  color 0.2s ease,
+                  border-color 0.2s ease,
+                  box-shadow 0.2s ease;
+    }
+
+    .brutal-btn:hover {
+      transform: translate(-2px, -2px);
+      box-shadow: 4px 4px 0px #FFFFFF;
+    }
+
+    .brutal-btn:active {
+      transform: translate(0px, 0px);
+      box-shadow: 0px 0px 0px #FFFFFF;
+    }
+
+    .brutal-btn-inverted:hover {
+      transform: translate(-2px, -2px);
+      box-shadow: 4px 4px 0px #525252;
+    }
+
+    .quiz-option-card {
+      transition: all 0.24s cubic-bezier(0.16, 1, 0.3, 1);
+    }
+
+    .quiz-option-card:hover {
+      background-color: #FFFFFF;
+      color: #050505;
+      transform: translateY(-3px);
+      box-shadow: 6px 6px 0px rgba(255,255,255,0.28);
+    }
+
+    .quiz-option-card:hover .muted-sub {
+      color: #262626 !important;
+    }
+
+    .quiz-option-card:hover .code-badge {
+      border-color: #050505 !important;
+      background-color: #050505 !important;
+      color: #FFFFFF !important;
+    }
+
+    /* Custom Scrollbar */
+    ::-webkit-scrollbar {
+      width: 6px;
+      height: 6px;
+    }
+    ::-webkit-scrollbar-track {
+      background: #050505;
+    }
+    ::-webkit-scrollbar-thumb {
+      background: #333333;
+      border-radius: 3px;
+    }
+    ::-webkit-scrollbar-thumb:hover {
+      background: #FFFFFF;
+    }
+
+    /* Marquee Ticker */
+    @keyframes marquee {
+      0% { transform: translateX(0%); }
+      100% { transform: translateX(-50%); }
+    }
+    .animate-marquee {
+      display: flex;
+      width: max-content;
+      animation: marquee 28s linear infinite;
+    }
+
+    /* View fade-in animation */
+    @keyframes viewReveal {
+      0% {
+        opacity: 0;
+        transform: translateY(14px) scale(0.99);
+      }
+      100% {
+        opacity: 1;
+        transform: translateY(0) scale(1);
+      }
+    }
+    .view-animate {
+      animation: viewReveal 0.45s cubic-bezier(0.16, 1, 0.3, 1) forwards;
+    }
+
+    /* Custom Cursor Follower Ring (Desktop only) */
+    #cursor-ring {
+      position: fixed;
+      width: 28px;
+      height: 28px;
+      border: 1.5px solid rgba(255, 255, 255, 0.75);
+      border-radius: 9999px;
+      pointer-events: none;
+      z-index: 9998;
+      transform: translate(-50%, -50%);
+      transition: width 0.2s ease, height 0.2s ease, background-color 0.2s ease, border-radius 0.2s ease;
+      mix-blend-mode: difference;
+    }
+  </style>
+</head>
+<body class="min-h-screen flex flex-col swiss-grid-bg selection:bg-white selection:text-black">
+
+  <!-- Subtle Film Grain Overlay -->
+  <div class="noise-overlay"></div>
+
+  <!-- Custom Cursor Ring (Desktop) -->
+  <div id="cursor-ring" class="hidden lg:block"></div>
+
+  <!-- Signature Full-Screen Button Expansion Portal -->
+  <div id="button-expander" class="opacity-0 hidden">
+    <div id="expander-inner" class="flex flex-col items-center justify-center text-center px-6">
+      <span id="expander-code" class="font-mono text-xs tracking-[0.3em] uppercase opacity-70 mb-2"></span>
+      <span id="expander-label" class="font-display text-2xl sm:text-4xl font-extrabold tracking-tight uppercase"></span>
+    </div>
+  </div>
+
+  <!-- Toast Notification Box (No alert() used anywhere) -->
+  <div id="toast-container" class="fixed bottom-6 right-6 z-50 flex flex-col gap-2 max-w-sm w-full pointer-events-none px-4 sm:px-0"></div>
+
+  <!-- ==================== TOP SWISS EDITORIAL HEADER ==================== -->
+  <header class="sticky top-0 z-40 bg-mono-black/90 backdrop-blur-md border-b border-neutral-800">
+    <!-- Top Live Coordinate Ticker -->
+    <div class="border-b border-neutral-800/80 bg-neutral-950 py-1.5 px-4 overflow-hidden">
+      <div class="max-w-7xl mx-auto flex flex-wrap items-center justify-between gap-2 text-[11px] font-mono text-neutral-400">
+        <div class="flex items-center gap-3">
+          <span class="inline-block w-2 h-2 rounded-full bg-white animate-pulse"></span>
+          <span>SYS.MOOD.ENGINE // VER 3.4</span>
+          <span class="hidden sm:inline text-neutral-600">|</span>
+          <span class="hidden sm:inline">3-AXIS AFFECTIVE TRIANGULATION</span>
+        </div>
+        <div class="flex items-center gap-4">
+          <span id="header-vibe-coordinate" class="text-white font-semibold tracking-wider bg-neutral-900 border border-neutral-700 px-2.5 py-0.5 rounded">
+            VIBE-ID // 00-00-00
+          </span>
+          <button id="sound-toggle-btn" onclick="toggleAudio()" class="hover:text-white transition-colors flex items-center gap-1 cursor-pointer" title="Toggle Tactile UI Synth">
+            <span id="sound-indicator">[SFX: ON]</span>
+          </button>
+        </div>
+      </div>
+    </div>
+
+    <!-- Main Navigation Bar -->
+    <div class="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 h-16 sm:h-20 flex items-center justify-between gap-3">
+      <!-- Brand Identity -->
+      <button onclick="triggerButtonExpansion(this, () => navigateTo('landing'), { label: 'VIBE // ENGINE', code: 'HOME.INDEX', theme: 'light' })" 
+              class="text-left group flex items-center gap-3 focus:outline-none rounded-lg py-1">
+        <div class="w-10 h-10 rounded-lg border-2 border-white bg-white text-black flex items-center justify-center font-display font-extrabold text-lg tracking-tighter group-hover:bg-black group-hover:text-white transition-colors">
+          V//E
+        </div>
+        <div>
+          <span class="font-display font-extrabold text-lg sm:text-xl tracking-tight block leading-none">VIBE // ENGINE</span>
+          <span class="font-mono text-[10px] text-neutral-400 tracking-widest uppercase block mt-1">Monochrome Curation Unit</span>
+        </div>
+      </button>
+
+      <!-- Navigation & Prominent "+ ADD CUSTOM PICK" Button -->
+      <div class="flex items-center gap-2 sm:gap-3">
+        <!-- Quick Quiz Jump -->
+        <button id="nav-quiz-btn"
+                onclick="triggerButtonExpansion(this, () => startFreshQuiz(), { label: 'INITIALIZING QUIZ', code: 'AXIS // 01', theme: 'light' })"
+                class="brutal-btn hidden md:inline-flex items-center gap-2 px-3.5 py-2.5 rounded-lg border border-neutral-700 bg-neutral-950 text-xs font-mono uppercase tracking-wider hover:border-white">
+          <span>Vibe Check</span>
+        </button>
+
+        <!-- Saved Vault Button with Live Counter -->
+        <button id="nav-vault-btn"
+                onclick="triggerButtonExpansion(this, () => navigateTo('vault'), { label: 'PERSONAL VIBE VAULT', code: 'ARCHIVE // DB', theme: 'dark' })"
+                class="brutal-btn inline-flex items-center gap-2 px-3.5 py-2.5 rounded-lg border border-neutral-700 bg-neutral-950 text-xs font-mono uppercase tracking-wider hover:border-white">
+          <svg class="w-3.5 h-3.5" fill="none" stroke="currentColor" viewBox="0 0 24 24">
+            <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M5 5a2 2 0 012-2h10a2 2 0 012 2v16l-7-3.5L5 21V5z"/>
+          </svg>
+          <span class="hidden sm:inline">Vault</span>
+          <span id="vault-count-badge" class="px-1.5 py-0.5 text-[10px] font-bold bg-white text-black rounded">0</span>
+        </button>
+
+        <!-- Prominent "+ ADD CUSTOM PICK" Button (Expands onto entire page on click) -->
+        <button id="nav-add-btn"
+                onclick="triggerButtonExpansion(this, () => navigateTo('add'), { label: '+ TRANSMIT CUSTOM PICK', code: 'CREATE // ENTRY', theme: 'light' })"
+                class="brutal-btn brutal-btn-inverted inline-flex items-center gap-2 px-4 py-2.5 rounded-lg border-2 border-white bg-white text-black font-mono text-xs font-bold uppercase tracking-wider hover:bg-neutral-200">
+          <svg class="w-4 h-4 stroke-[2.5]" fill="none" stroke="currentColor" viewBox="0 0 24 24">
+            <path stroke-linecap="round" stroke-linejoin="round" d="M12 4v16m8-8H4"/>
+          </svg>
+          <span>Add Custom Pick</span>
+        </button>
+      </div>
+    </div>
+  </header>
+
+  <!-- ==================== MAIN DYNAMIC VIEWPORT ==================== -->
+  <main class="flex-grow flex flex-col justify-between">
+
+    <!-- ==================== VIEW 1: LANDING / HERO ==================== -->
+    <section id="view-landing" class="max-w-7xl w-full mx-auto px-4 sm:px-6 lg:px-8 py-10 sm:py-16 view-animate">
+      <div class="grid grid-cols-1 lg:grid-cols-12 gap-8 items-stretch">
+        
+        <!-- Left Column: Brutalist Editorial Typography & CTA -->
+        <div class="lg:col-span-8 border border-neutral-800 bg-neutral-950/80 rounded-2xl p-6 sm:p-10 lg:p-12 flex flex-col justify-between relative overflow-hidden">
+          <!-- Corner Index Mark -->
+          <div class="flex items-center justify-between border-b border-neutral-800 pb-6 mb-8">
+            <div class="flex items-center gap-2">
+              <span class="px-2.5 py-1 rounded bg-white text-black font-mono text-xs font-bold">00 // MANIFESTO</span>
+              <span class="font-mono text-xs text-neutral-400 uppercase tracking-widest">NO GENERIC ALGORITHMS</span>
+            </div>
+            <span class="font-mono text-xs text-neutral-500 hidden sm:inline">3 QUESTIONS → 3 ARTIFACTS</span>
+          </div>
+
+          <div class="my-auto py-4">
+            <p class="font-mono text-xs sm:text-sm uppercase tracking-[0.25em] text-neutral-400 mb-4">
+              Affective Media Triangulation Protocol
+            </p>
+            <h1 class="font-display font-extrabold text-4xl sm:text-6xl lg:text-7xl tracking-tight leading-[0.96] uppercase mb-6">
+              Exact Media For Your Exact <span class="inline-block bg-white text-black px-3 py-0.5 rounded-lg">Current Vibe.</span>
+            </h1>
+            <p class="text-neutral-300 text-base sm:text-lg max-w-2xl leading-relaxed font-normal mb-10">
+              Skip endless scrolling. Answer three rapid-fire sensory questions—<span class="text-white font-semibold underline decoration-neutral-600 underline-offset-4">Energy Tempo</span>, <span class="text-white font-semibold underline decoration-neutral-600 underline-offset-4">Sonic/Visual Texture</span>, and <span class="text-white font-semibold underline decoration-neutral-600 underline-offset-4">Emotional Gravity</span>—to unlock a surgically matched Film, Video Game, and Album triad.
+            </p>
+
+            <!-- Primary Expanding Action Buttons -->
+            <div class="flex flex-col sm:flex-row items-stretch sm:items-center gap-4">
+              <button onclick="triggerButtonExpansion(this, () => startFreshQuiz(), { label: 'CALIBRATING VIBE CHECK', code: 'QUESTION 01 // 03', theme: 'light' })"
+                      class="brutal-btn brutal-btn-inverted group px-8 py-5 rounded-xl bg-white text-black border-2 border-white font-mono text-sm sm:text-base font-bold uppercase tracking-wider flex items-center justify-center gap-4">
+                <span>Start 3-Step Vibe Check</span>
+                <svg class="w-5 h-5 transition-transform group-hover:translate-x-1.5" fill="none" stroke="currentColor" viewBox="0 0 24 24">
+                  <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2.5" d="M17 8l4 4m0 0l-4 4m4-4H3"/>
+                </svg>
+              </button>
+
+              <button onclick="triggerButtonExpansion(this, () => instantRandomVibe(this), { label: 'LOCKING RANDOM FREQUENCY', code: 'AUTO // TRIAD', theme: 'dark' })"
+                      class="brutal-btn px-6 py-5 rounded-xl bg-neutral-900 text-white border border-neutral-700 hover:border-white font-mono text-xs sm:text-sm uppercase tracking-wider flex items-center justify-center gap-2.5">
+                <svg class="w-4 h-4" fill="none" stroke="currentColor" viewBox="0 0 24 24">
+                  <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M4 4v5h.582m15.356 2A8.001 8.001 0 004.582 9m0 0H9m11 11v-5h-.581m0 0a8.003 8.003 0 01-15.357-2m15.357 2H15"/>
+                </svg>
+                <span>Surprise Frequency</span>
+              </button>
+            </div>
+          </div>
+
+          <!-- Bottom Telemetry Spec Row -->
+          <div class="grid grid-cols-3 gap-4 border-t border-neutral-800 pt-6 mt-8 font-mono text-xs">
+            <div>
+              <span class="text-neutral-500 block text-[10px]">AXIS 01</span>
+              <span class="text-white font-semibold">TEMPO & PULSE</span>
+            </div>
+            <div>
+              <span class="text-neutral-500 block text-[10px]">AXIS 02</span>
+              <span class="text-white font-semibold">AESTHETIC GRAIN</span>
+            </div>
+            <div>
+              <span class="text-neutral-500 block text-[10px]">AXIS 03</span>
+              <span class="text-white font-semibold">GRAVITY WELL</span>
+            </div>
+          </div>
+        </div>
+
+        <!-- Right Column: Live Interactive System Matrix & Custom Adder Card -->
+        <div class="lg:col-span-4 flex flex-col gap-6">
+          <!-- Triad Preview Card -->
+          <div class="border border-neutral-800 bg-neutral-950/90 rounded-2xl p-6 flex-1 flex flex-col justify-between">
+            <div>
+              <div class="flex items-center justify-between mb-4">
+                <span class="font-mono text-xs uppercase tracking-widest text-neutral-400">OUTPUT SPECIFICATION</span>
+                <span class="w-2.5 h-2.5 rounded-full bg-white"></span>
+              </div>
+              <h2 class="font-display text-2xl font-bold uppercase tracking-tight mb-4">The Curated Triad</h2>
+              <div class="space-y-3 font-mono text-xs">
+                <div class="p-3.5 rounded-xl border border-neutral-800 bg-neutral-900/50 flex items-center justify-between">
+                  <div>
+                    <span class="text-white font-bold block">01 // CINEMA ARTIFACT</span>
+                    <span class="text-neutral-400 text-[11px]">Director, Runtime, Frame Mood</span>
+                  </div>
+                  <span class="px-2 py-1 border border-neutral-700 rounded text-[10px]">FILM</span>
+                </div>
+                <div class="p-3.5 rounded-xl border border-neutral-800 bg-neutral-900/50 flex items-center justify-between">
+                  <div>
+                    <span class="text-white font-bold block">02 // INTERACTIVE WORLD</span>
+                    <span class="text-neutral-400 text-[11px]">Mechanics, Session Atmosphere</span>
+                  </div>
+                  <span class="px-2 py-1 border border-neutral-700 rounded text-[10px]">GAME</span>
+                </div>
+                <div class="p-3.5 rounded-xl border border-neutral-800 bg-neutral-900/50 flex items-center justify-between">
+                  <div>
+                    <span class="text-white font-bold block">03 // SONIC RECORDING</span>
+                    <span class="text-neutral-400 text-[11px]">BPM Profile, Key Track, Texture</span>
+                  </div>
+                  <span class="px-2 py-1 border border-neutral-700 rounded text-[10px]">ALBUM</span>
+                </div>
+              </div>
+            </div>
+
+            <div class="mt-6 pt-4 border-t border-neutral-800 flex items-center justify-between text-xs font-mono text-neutral-400">
+              <span>DATABASE RECORDS</span>
+              <span id="total-db-count" class="text-white font-bold">48+ CURATED</span>
+            </div>
+          </div>
+
+          <!-- Dedicated Expandable "+ Add Something" Feature Card -->
+          <div class="border-2 border-white bg-white text-black rounded-2xl p-6 flex flex-col justify-between">
+            <div>
+              <div class="flex items-center justify-between mb-2">
+                <span class="font-mono text-[11px] font-bold uppercase tracking-widest bg-black text-white px-2.5 py-0.5 rounded">COMMUNITY ENGINE</span>
+                <span class="font-mono text-xs font-bold">LOCAL.DB</span>
+              </div>
+              <h3 class="font-display font-extrabold text-2xl uppercase tracking-tight mt-2 mb-2">
+                Inject Your Own Cult Pick
+              </h3>
+              <p class="text-neutral-700 text-xs sm:text-sm leading-relaxed mb-5">
+                Have a hyper-specific film, late-night game, or underground record? Click below to expand the transmitter and wire it directly into the recommendation engine.
+              </p>
+            </div>
+            <button onclick="triggerButtonExpansion(this, () => navigateTo('add'), { label: 'OPENING PICK TRANSMITTER', code: 'ADD // ARTIFACT', theme: 'dark' })"
+                    class="w-full py-4 px-5 rounded-xl bg-black text-white font-mono text-xs font-bold uppercase tracking-widest hover:bg-neutral-800 transition-all flex items-center justify-between group">
+              <span>+ Add Custom Pick to Engine</span>
+              <span class="w-6 h-6 rounded bg-white text-black flex items-center justify-center font-bold group-hover:rotate-90 transition-transform">+</span>
+            </button>
+          </div>
+        </div>
+
+      </div>
+    </section>
+
+    <!-- ==================== VIEW 2: 3-QUESTION VIBE QUIZ ==================== -->
+    <section id="view-quiz" class="hidden max-w-6xl w-full mx-auto px-4 sm:px-6 lg:px-8 py-8 sm:py-12">
+      <!-- Quiz Header & Progress Bar -->
+      <div class="border border-neutral-800 bg-neutral-950 rounded-2xl p-6 sm:p-8 mb-8">
+        <div class="flex flex-wrap items-center justify-between gap-4 mb-6">
+          <div class="flex items-center gap-3">
+            <span id="quiz-step-pill" class="px-3 py-1 rounded-md bg-white text-black font-mono text-xs font-bold uppercase">
+              STEP 01 / 03
+            </span>
+            <span id="quiz-axis-label" class="font-mono text-xs text-neutral-400 uppercase tracking-widest">
+              AXIS: ENERGY & TEMPO
+            </span>
+          </div>
+
+          <!-- Live Vibe Coordinate Readout -->
+          <div class="flex items-center gap-3">
+            <span class="font-mono text-xs text-neutral-500">COORDINATE:</span>
+            <span id="quiz-live-code" class="font-mono text-xs sm:text-sm font-bold bg-neutral-900 border border-neutral-700 px-3 py-1.5 rounded-lg text-white">
+              VIBE-ID // ?-?-?
+            </span>
+          </div>
+        </div>
+
+        <!-- Brutalist Segmented Progress Bar -->
+        <div class="grid grid-cols-3 gap-2 mb-6">
+          <div id="prog-seg-0" class="h-2 rounded-full bg-white transition-all duration-300"></div>
+          <div id="prog-seg-1" class="h-2 rounded-full bg-neutral-800 transition-all duration-300"></div>
+          <div id="prog-seg-2" class="h-2 rounded-full bg-neutral-800 transition-all duration-300"></div>
+        </div>
+
+        <!-- Question Prompt -->
+        <div class="flex flex-col md:flex-row md:items-end justify-between gap-4">
+          <div>
+            <h2 id="quiz-question-title" class="font-display font-extrabold text-3xl sm:text-5xl uppercase tracking-tight leading-none mb-3">
+              What is your internal clock speed right now?
+            </h2>
+            <p id="quiz-question-subtitle" class="text-neutral-400 text-sm sm:text-base">
+              Select the kinetic frequency that matches your current headspace. Clicking any card expands directly into the next phase.
+            </p>
+          </div>
+          <button id="quiz-back-btn" onclick="stepBackQuiz()" class="hidden self-start md:self-end px-4 py-2 rounded-lg border border-neutral-700 hover:border-white font-mono text-xs uppercase tracking-wider">
+            ← Previous Axis
+          </button>
+        </div>
+      </div>
+
+      <!-- 2x2 Answer Option Cards Grid -->
+      <div id="quiz-options-grid" class="grid grid-cols-1 md:grid-cols-2 gap-5">
+        <!-- Dynamically populated by JavaScript -->
+      </div>
+    </section>
+
+    <!-- ==================== VIEW 3: HYPER-SPECIFIC RESULTS DASHBOARD ==================== -->
+    <section id="view-results" class="hidden max-w-7xl w-full mx-auto px-4 sm:px-6 lg:px-8 py-8 sm:py-12">
+      
+      <!-- Top Results Telemetry Banner -->
+      <div class="border-2 border-white bg-neutral-950 rounded-2xl p-6 sm:p-8 mb-8 relative overflow-hidden">
+        <div class="flex flex-col lg:flex-row lg:items-center justify-between gap-6">
+          <div>
+            <div class="flex flex-wrap items-center gap-2.5 mb-3">
+              <span class="px-2.5 py-1 rounded bg-white text-black font-mono text-xs font-bold uppercase">
+                MATCH LOCKED // 99.4% RESONANCE
+              </span>
+              <span id="result-coordinate-badge" class="px-3 py-1 rounded border border-neutral-700 bg-neutral-900 font-mono text-xs text-white font-semibold">
+                VIBE-ID // 01-A-X
+              </span>
+              <span id="result-frequency-cycle" class="px-2.5 py-1 rounded border border-neutral-800 font-mono text-[11px] text-neutral-400">
+                FREQ.CYCLE #01
+              </span>
+            </div>
+
+            <h2 id="result-archetype-title" class="font-display font-extrabold text-3xl sm:text-5xl uppercase tracking-tight leading-none mb-3">
+              CYBERNETIC NOCTURNE DRIFT
+            </h2>
+            <p id="result-archetype-desc" class="text-neutral-300 text-sm sm:text-base max-w-3xl">
+              Your coordinates indicate a craving for high-contrast sensory immersion—late-hour solitude illuminated by analog circuitry, philosophical puzzles, and deep sub-bass architecture.
+            </p>
+          </div>
+
+          <!-- Action Controls: Reroll Frequency, Retake Quiz, + Add Custom Pick -->
+          <div class="flex flex-wrap sm:flex-nowrap items-center gap-3">
+            <button onclick="triggerButtonExpansion(this, () => rerollFrequency(), { label: 'SHIFTING ALTERNATE FREQUENCY', code: 'REROLL // TRIAD', theme: 'light' })"
+                    class="brutal-btn brutal-btn-inverted flex-1 sm:flex-initial px-5 py-3.5 rounded-xl bg-white text-black border-2 border-white font-mono text-xs font-bold uppercase tracking-wider flex items-center justify-center gap-2">
+              <svg class="w-4 h-4" fill="none" stroke="currentColor" viewBox="0 0 24 24">
+                <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2.2" d="M4 4v5h.582m15.356 2A8.001 8.001 0 004.582 9m0 0H9m11 11v-5h-.581m0 0a8.003 8.003 0 01-15.357-2m15.357 2H15"/>
+              </svg>
+              <span>Alternate Frequency</span>
+            </button>
+
+            <button onclick="triggerButtonExpansion(this, () => startFreshQuiz(), { label: 'RESETTING SENSORY AXES', code: 'NEW // QUIZ', theme: 'dark' })"
+                    class="brutal-btn flex-1 sm:flex-initial px-4 py-3.5 rounded-xl bg-neutral-900 text-white border border-neutral-700 hover:border-white font-mono text-xs uppercase tracking-wider">
+              Recalibrate
+            </button>
+          </div>
+        </div>
+
+        <!-- Selected Vibe Axis Pills Summary -->
+        <div id="selected-axes-summary" class="mt-6 pt-5 border-t border-neutral-800 flex flex-wrap items-center gap-2 font-mono text-xs">
+          <!-- Populated dynamically -->
+        </div>
+      </div>
+
+      <!-- Filter Tabs Bar & Quick Add Prompt -->
+      <div class="flex flex-col sm:flex-row sm:items-center justify-between gap-4 mb-6">
+        <div class="inline-flex p-1.5 rounded-xl bg-neutral-950 border border-neutral-800 gap-1 overflow-x-auto">
+          <button onclick="setCategoryFilter('all')" id="filter-tab-all" class="filter-tab px-4 py-2 rounded-lg font-mono text-xs font-bold uppercase transition-all bg-white text-black">
+            All Triad (3)
+          </button>
+          <button onclick="setCategoryFilter('movie')" id="filter-tab-movie" class="filter-tab px-4 py-2 rounded-lg font-mono text-xs font-bold uppercase transition-all text-neutral-400 hover:text-white">
+            01 // Cinema
+          </button>
+          <button onclick="setCategoryFilter('game')" id="filter-tab-game" class="filter-tab px-4 py-2 rounded-lg font-mono text-xs font-bold uppercase transition-all text-neutral-400 hover:text-white">
+            02 // Game
+          </button>
+          <button onclick="setCategoryFilter('album')" id="filter-tab-album" class="filter-tab px-4 py-2 rounded-lg font-mono text-xs font-bold uppercase transition-all text-neutral-400 hover:text-white">
+            03 // Album
+          </button>
+        </div>
+
+        <button onclick="triggerButtonExpansion(this, () => navigateTo('add'), { label: 'ADD TO THIS FREQUENCY', code: 'CUSTOM // PICK', theme: 'light' })"
+                class="brutal-btn self-start sm:self-auto px-4 py-2.5 rounded-xl border border-white bg-neutral-950 hover:bg-white hover:text-black font-mono text-xs uppercase tracking-wider flex items-center gap-2">
+          <span>+ Add Pick For This Vibe</span>
+        </button>
+      </div>
+
+      <!-- The Curated Triad Cards Container -->
+      <div id="triad-cards-grid" class="grid grid-cols-1 lg:grid-cols-3 gap-6">
+        <!-- Populated dynamically -->
+      </div>
+    </section>
+
+    <!-- ==================== VIEW 4: "+ ADD CUSTOM PICK" FULL-SCREEN CREATOR ==================== -->
+    <section id="view-add" class="hidden max-w-4xl w-full mx-auto px-4 sm:px-6 lg:px-8 py-8 sm:py-12">
+      <div class="border-2 border-white bg-neutral-950 rounded-2xl p-6 sm:p-10">
+        <!-- Header -->
+        <div class="flex items-start justify-between gap-4 border-b border-neutral-800 pb-6 mb-8">
+          <div>
+            <span class="px-2.5 py-1 rounded bg-white text-black font-mono text-xs font-bold uppercase">
+              TRANSMITTER // CUSTOM ARTIFACT INJECTION
+            </span>
+            <h2 class="font-display font-extrabold text-3xl sm:text-5xl uppercase tracking-tight mt-3">
+              Add To The Vibe Engine
+            </h2>
+            <p class="text-neutral-400 text-sm sm:text-base mt-1">
+              Wire a hyper-specific movie, video game, or album into the engine. It will immediately save to your Personal Vault and match into future quiz coordinates.
+            </p>
+          </div>
+          <button onclick="triggerButtonExpansion(this, () => navigateTo('landing'), { label: 'CLOSING TRANSMITTER', code: 'RETURN', theme: 'dark' })"
+                  class="px-3.5 py-2 rounded-lg border border-neutral-700 hover:border-white font-mono text-xs uppercase">
+            ✕ ESC
+          </button>
+        </div>
+
+        <!-- Custom Pick Form -->
+        <form id="custom-pick-form" onsubmit="handleCustomPickSubmit(event)" class="space-y-6">
+          
+          <!-- Step 1: Artifact Medium Selector -->
+          <div>
+            <label class="block font-mono text-xs uppercase tracking-wider text-neutral-300 mb-3">
+              01 // SELECT ARTIFACT MEDIUM *
+            </label>
+            <div class="grid grid-cols-3 gap-3">
+              <label class="cursor-pointer">
+                <input type="radio" name="category" value="movie" checked onchange="updateFormPlaceholders()" class="peer sr-only" />
+                <div class="p-4 rounded-xl border border-neutral-700 bg-neutral-900 peer-checked:bg-white peer-checked:text-black peer-checked:border-white font-mono text-center transition-all">
+                  <span class="block text-sm font-bold uppercase">Cinema</span>
+                  <span class="block text-[11px] opacity-70 mt-0.5">Film / Feature</span>
+                </div>
+              </label>
+              <label class="cursor-pointer">
+                <input type="radio" name="category" value="game" onchange="updateFormPlaceholders()" class="peer sr-only" />
+                <div class="p-4 rounded-xl border border-neutral-700 bg-neutral-900 peer-checked:bg-white peer-checked:text-black peer-checked:border-white font-mono text-center transition-all">
+                  <span class="block text-sm font-bold uppercase">Video Game</span>
+                  <span class="block text-[11px] opacity-70 mt-0.5">Interactive</span>
+                </div>
+              </label>
+              <label class="cursor-pointer">
+                <input type="radio" name="category" value="album" onchange="updateFormPlaceholders()" class="peer sr-only" />
+                <div class="p-4 rounded-xl border border-neutral-700 bg-neutral-900 peer-checked:bg-white peer-checked:text-black peer-checked:border-white font-mono text-center transition-all">
+                  <span class="block text-sm font-bold uppercase">Album</span>
+                  <span class="block text-[11px] opacity-70 mt-0.5">LP / Record</span>
+                </div>
+              </label>
+            </div>
+          </div>
+
+          <!-- Step 2: Core Metadata -->
+          <div class="grid grid-cols-1 sm:grid-cols-2 gap-5">
+            <div>
+              <label class="block font-mono text-xs uppercase tracking-wider text-neutral-300 mb-2">
+                02 // ARTIFACT TITLE *
+              </label>
+              <input type="text" id="input-title" required placeholder="e.g., Stalker / Kentucky Route Zero / Untrue"
+                     class="w-full px-4 py-3.5 rounded-xl bg-neutral-900 border border-neutral-700 focus:border-white focus:outline-none text-white font-sans text-sm" />
+            </div>
+
+            <div>
+              <label id="label-creator" class="block font-mono text-xs uppercase tracking-wider text-neutral-300 mb-2">
+                03 // DIRECTOR / STUDIO / ARTIST *
+              </label>
+              <input type="text" id="input-creator" required placeholder="e.g., Andrei Tarkovsky"
+                     class="w-full px-4 py-3.5 rounded-xl bg-neutral-900 border border-neutral-700 focus:border-white focus:outline-none text-white font-sans text-sm" />
+            </div>
+          </div>
+
+          <div class="grid grid-cols-1 sm:grid-cols-2 gap-5">
+            <div>
+              <label class="block font-mono text-xs uppercase tracking-wider text-neutral-300 mb-2">
+                04 // RELEASE YEAR *
+              </label>
+              <input type="text" id="input-year" required placeholder="e.g., 1979 / 2023"
+                     class="w-full px-4 py-3.5 rounded-xl bg-neutral-900 border border-neutral-700 focus:border-white focus:outline-none text-white font-mono text-sm" />
+            </div>
+
+            <div>
+              <label id="label-spec" class="block font-mono text-xs uppercase tracking-wider text-neutral-300 mb-2">
+                05 // TECHNICAL SPEC (RUNTIME / PLATFORM / BPM) *
+              </label>
+              <input type="text" id="input-spec" required placeholder="e.g., 162 MIN // 35MM SEPIA & MONOCHROME"
+                     class="w-full px-4 py-3.5 rounded-xl bg-neutral-900 border border-neutral-700 focus:border-white focus:outline-none text-white font-mono text-sm" />
+            </div>
+          </div>
+
+          <!-- Step 3: Bind to Vibe Coordinates -->
+          <div class="p-5 rounded-xl border border-neutral-800 bg-neutral-900/40 space-y-4">
+            <div class="flex items-center justify-between">
+              <span class="font-mono text-xs uppercase tracking-wider text-white font-bold">06 // BIND TO VIBE COORDINATES</span>
+              <span class="font-mono text-[11px] text-neutral-400">Matches this pick in quiz results</span>
+            </div>
+
+            <div class="grid grid-cols-1 sm:grid-cols-3 gap-4">
+              <div>
+                <label class="block font-mono text-[11px] text-neutral-400 uppercase mb-1.5">Axis 1: Energy & Tempo</label>
+                <select id="input-axis-energy" class="w-full px-3 py-2.5 rounded-lg bg-neutral-950 border border-neutral-700 text-white font-mono text-xs focus:border-white focus:outline-none">
+                  <option value="overdrive">01 // Static Overdrive</option>
+                  <option value="drift" selected>02 // Midnight Drift</option>
+                  <option value="velvet">03 // Velvet Focus</option>
+                  <option value="chaos">04 // Kinetic Chaos</option>
+                </select>
+              </div>
+              <div>
+                <label class="block font-mono text-[11px] text-neutral-400 uppercase mb-1.5">Axis 2: Texture</label>
+                <select id="input-axis-texture" class="w-full px-3 py-2.5 rounded-lg bg-neutral-950 border border-neutral-700 text-white font-mono text-xs focus:border-white focus:outline-none">
+                  <option value="neon">A // Neon Rain & Synth</option>
+                  <option value="brutal">B // Raw Concrete & Brutalism</option>
+                  <option value="tape">C // Warm Tape & Dust</option>
+                  <option value="glitch">D // Glitch & Cybernetics</option>
+                </select>
+              </div>
+              <div>
+                <label class="block font-mono text-[11px] text-neutral-400 uppercase mb-1.5">Axis 3: Gravity</label>
+                <select id="input-axis-gravity" class="w-full px-3 py-2.5 rounded-lg bg-neutral-950 border border-neutral-700 text-white font-mono text-xs focus:border-white focus:outline-none">
+                  <option value="solitude">X // Comforting Solitude</option>
+                  <option value="puzzle">Y // Cerebral Puzzle</option>
+                  <option value="catharsis">Z // Cathartic Release</option>
+                  <option value="adrenaline">W // Adrenaline Rush</option>
+                </select>
+              </div>
+            </div>
+          </div>
+
+          <!-- Step 4: Aesthetic Tags & Hyper-Specific Breakdown -->
+          <div>
+            <label class="block font-mono text-xs uppercase tracking-wider text-neutral-300 mb-2">
+              07 // AESTHETIC TAGS (COMMA SEPARATED) *
+            </label>
+            <input type="text" id="input-tags" required placeholder="e.g., Slow Cinema, Rain-Soaked, ExistentialZone, Analog"
+                   class="w-full px-4 py-3 rounded-xl bg-neutral-900 border border-neutral-700 focus:border-white focus:outline-none text-white font-mono text-xs" />
+          </div>
+
+          <div>
+            <label class="block font-mono text-xs uppercase tracking-wider text-neutral-300 mb-2">
+              08 // "WHY IT FITS THIS EXACT VIBE" HYPER-SPECIFIC BREAKDOWN *
+            </label>
+            <textarea id="input-why" rows="3" required placeholder="Describe the exact sensory moment, camera texture, or sonic atmosphere that makes this pick essential..."
+                      class="w-full px-4 py-3.5 rounded-xl bg-neutral-900 border border-neutral-700 focus:border-white focus:outline-none text-white font-sans text-sm"></textarea>
+          </div>
+
+          <!-- Submit Button with Full-Screen Expansion -->
+          <div class="pt-2 flex flex-col sm:flex-row items-stretch sm:items-center justify-end gap-4">
+            <button type="submit" id="submit-custom-pick-btn"
+                    class="brutal-btn brutal-btn-inverted w-full sm:w-auto px-8 py-4 rounded-xl bg-white text-black border-2 border-white font-mono text-sm font-bold uppercase tracking-wider flex items-center justify-center gap-3">
+              <span>+ Transmit To Vault & Engine</span>
+              <svg class="w-4 h-4" fill="none" stroke="currentColor" viewBox="0 0 24 24">
+                <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2.5" d="M5 13l4 4L19 7"/>
+              </svg>
+            </button>
+          </div>
+        </form>
+      </div>
+    </section>
+
+    <!-- ==================== VIEW 5: SAVED VIBE VAULT & CUSTOM PICKS ==================== -->
+    <section id="view-vault" class="hidden max-w-7xl w-full mx-auto px-4 sm:px-6 lg:px-8 py-8 sm:py-12">
+      <div class="border border-neutral-800 bg-neutral-950 rounded-2xl p-6 sm:p-8 mb-8">
+        <div class="flex flex-col md:flex-row md:items-center justify-between gap-6">
+          <div>
+            <span class="px-2.5 py-1 rounded bg-white text-black font-mono text-xs font-bold uppercase">
+              LOCALSTORAGE // PERSISTENT ARCHIVE
+            </span>
+            <h2 class="font-display font-extrabold text-3xl sm:text-5xl uppercase tracking-tight mt-3">
+              Personal Vibe Vault
+            </h2>
+            <p class="text-neutral-400 text-sm sm:text-base mt-1">
+              Your bookmarked frequencies and custom-injected recommendations. Click any artifact's coordinate badge to launch a triad around its vibe.
+            </p>
+          </div>
+
+          <div class="flex flex-wrap items-center gap-3">
+            <button onclick="triggerButtonExpansion(this, () => navigateTo('add'), { label: 'OPENING TRANSMITTER', code: '+ ADD PICK', theme: 'light' })"
+                    class="brutal-btn brutal-btn-inverted px-5 py-3.5 rounded-xl bg-white text-black border-2 border-white font-mono text-xs font-bold uppercase tracking-wider">
+              + Add Custom Pick
+            </button>
+            <button onclick="triggerButtonExpansion(this, () => startFreshQuiz(), { label: 'STARTING VIBE CHECK', code: 'QUIZ // 01', theme: 'dark' })"
+                    class="brutal-btn px-4 py-3.5 rounded-xl bg-neutral-900 text-white border border-neutral-700 hover:border-white font-mono text-xs uppercase tracking-wider">
+              New Vibe Check
+            </button>
+          </div>
+        </div>
+
+        <!-- Vault Filter Bar -->
+        <div class="mt-6 pt-6 border-t border-neutral-800 flex flex-wrap items-center justify-between gap-4">
+          <div class="flex flex-wrap gap-1.5">
+            <button onclick="setVaultFilter('all')" id="vault-tab-all" class="vault-tab px-3.5 py-2 rounded-lg font-mono text-xs font-bold uppercase bg-white text-black">
+              All Saved
+            </button>
+            <button onclick="setVaultFilter('custom')" id="vault-tab-custom" class="vault-tab px-3.5 py-2 rounded-lg font-mono text-xs font-bold uppercase text-neutral-400 hover:text-white">
+              Custom Added
+            </button>
+            <button onclick="setVaultFilter('movie')" id="vault-tab-movie" class="vault-tab px-3.5 py-2 rounded-lg font-mono text-xs font-bold uppercase text-neutral-400 hover:text-white">
+              Cinema
+            </button>
+            <button onclick="setVaultFilter('game')" id="vault-tab-game" class="vault-tab px-3.5 py-2 rounded-lg font-mono text-xs font-bold uppercase text-neutral-400 hover:text-white">
+              Games
+            </button>
+            <button onclick="setVaultFilter('album')" id="vault-tab-album" class="vault-tab px-3.5 py-2 rounded-lg font-mono text-xs font-bold uppercase text-neutral-400 hover:text-white">
+              Albums
+            </button>
+          </div>
+
+          <button onclick="exportVaultToClipboard()" class="px-3.5 py-2 rounded-lg border border-neutral-700 hover:border-white font-mono text-xs text-neutral-300 hover:text-white flex items-center gap-2">
+            <span>Copy Vault Dossier</span>
+          </button>
+        </div>
+      </div>
+
+      <!-- Vault Items Grid -->
+      <div id="vault-items-grid" class="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-6">
+        <!-- Populated dynamically -->
+      </div>
+    </section>
+
+    <!-- ==================== CONTINUOUS MONOCHROME FOOTER ==================== -->
+    <footer class="border-t border-neutral-800 bg-neutral-950 mt-12">
+      <!-- Marquee Strip -->
+      <div class="border-b border-neutral-800/80 py-2.5 overflow-hidden font-mono text-[11px] text-neutral-500 uppercase tracking-widest">
+        <div class="animate-marquee flex items-center gap-12">
+          <span>VIBE // ENGINE — HYPER-SPECIFIC MOOD CURATION</span>
+          <span>●</span>
+          <span>01 // CINEMA ARTIFACTS</span>
+          <span>●</span>
+          <span>02 // INTERACTIVE WORLDS</span>
+          <span>●</span>
+          <span>03 // SONIC RECORDINGS</span>
+          <span>●</span>
+          <span>CLICK ANY ACTION TO EXPAND PORTAL</span>
+          <span>●</span>
+          <span>VIBE // ENGINE — HYPER-SPECIFIC MOOD CURATION</span>
+          <span>●</span>
+          <span>01 // CINEMA ARTIFACTS</span>
+          <span>●</span>
+          <span>02 // INTERACTIVE WORLDS</span>
+          <span>●</span>
+          <span>03 // SONIC RECORDINGS</span>
+          <span>●</span>
+          <span>CLICK ANY ACTION TO EXPAND PORTAL</span>
+        </div>
+      </div>
+
+      <div class="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 py-6 flex flex-col sm:flex-row items-center justify-between gap-4 font-mono text-xs text-neutral-500">
+        <div>
+          <span class="text-white font-bold">VIBE // ENGINE</span> — SWISS MONOCHROME EDITION
+        </div>
+        <div class="flex items-center gap-6">
+          <button onclick="triggerButtonExpansion(this, () => startFreshQuiz(), { label: 'VIBE CHECK', code: 'QUIZ', theme: 'light' })" class="hover:text-white">QUIZ</button>
+          <button onclick="triggerButtonExpansion(this, () => navigateTo('add'), { label: '+ ADD PICK', code: 'CREATE', theme: 'light' })" class="hover:text-white">+ ADD PICK</button>
+          <button onclick="triggerButtonExpansion(this, () => navigateTo('vault'), { label: 'VAULT', code: 'DB', theme: 'dark' })" class="hover:text-white">VAULT</button>
+        </div>
+      </div>
+    </footer>
+
+  </main>
+
+  <!-- ==================== APPLICATION LOGIC & CURATED DATABASE ==================== -->
+  <script>
+    /********************************************************************
+     * 1. TACTILE SYNTH AUDIO ENGINE (Tone.js with safe fallback)
+     ********************************************************************/
+    let sfxEnabled = true;
+    let synth = null;
+
+    function playClickSound(freq = 'C3', duration = '32n') {
+      if (!sfxEnabled || typeof Tone === 'undefined') return;
+      try {
+        if (Tone.context.state !== 'running') {
+          Tone.start();
+        }
+        if (!synth) {
+          synth = new Tone.MembraneSynth({
+            pitchDecay: 0.015,
+            octaves: 2,
+            envelope: { attack: 0.001, decay: 0.08, sustain: 0 }
+          }).toDestination();
+          synth.volume.value = -14;
+        }
+        synth.triggerAttackRelease(freq, duration);
+      } catch (e) {
+        // Silent fallback if audio context blocked
+      }
+    }
+
+    function toggleAudio() {
+      sfxEnabled = !sfxEnabled;
+      const ind = document.getElementById('sound-indicator');
+      if (ind) ind.textContent = sfxEnabled ? '[SFX: ON]' : '[SFX: MUTE]';
+      if (sfxEnabled) playClickSound('G3', '32n');
+    }
+
+    /********************************************************************
+     * 2. SIGNATURE FULL-SCREEN BUTTON EXPANSION TRANSITION
+     ********************************************************************/
+    let isTransitioning = false;
+
+    function triggerButtonExpansion(buttonEl, onCompleteCallback, options = {}) {
+      if (isTransitioning) return;
+      isTransitioning = true;
+
+      playClickSound(options.theme === 'dark' ? 'A2' : 'E3', '16n');
+
+      const expander = document.getElementById('button-expander');
+      const labelEl = document.getElementById('expander-label');
+      const codeEl = document.getElementById('expander-code');
+
+      // Fallback bounding box if called programmatically without element
+      const rect = buttonEl
+        ? buttonEl.getBoundingClientRect()
+        : { top: window.innerHeight / 2 - 25, left: window.innerWidth / 2 - 100, width: 200, height: 50 };
+
+      const useLightTheme = options.theme !== 'dark';
+
+      // Set initial state matching the clicked button's exact coordinates
+      expander.style.transition = 'none';
+      expander.style.top = `${rect.top}px`;
+      expander.style.left = `${rect.left}px`;
+      expander.style.width = `${rect.width}px`;
+      expander.style.height = `${rect.height}px`;
+      expander.style.borderRadius = '12px';
+      expander.style.backgroundColor = useLightTheme ? '#FFFFFF' : '#080808';
+      expander.style.color = useLightTheme ? '#050505' : '#FFFFFF';
+      expander.style.border = useLightTheme ? '2px solid #FFFFFF' : '2px solid #FFFFFF';
+      expander.style.opacity = '1';
+      expander.classList.remove('hidden');
+
+      labelEl.textContent = options.label || (buttonEl ? buttonEl.innerText.trim().slice(0, 32) : 'LOADING');
+      codeEl.textContent = options.code || 'VIBE // ENGINE';
+      labelEl.style.opacity = '0';
+      codeEl.style.opacity = '0';
+
+      // Force browser reflow so the initial rect registers before expanding
+      void expander.offsetWidth;
+
+      // Enable cubic-bezier expansion across the entire viewport
+      expander.style.transition = `
+        top 0.56s cubic-bezier(0.83, 0, 0.17, 1),
+        left 0.56s cubic-bezier(0.83, 0, 0.17, 1),
+        width 0.56s cubic-bezier(0.83, 0, 0.17, 1),
+        height 0.56s cubic-bezier(0.83, 0, 0.17, 1),
+        border-radius 0.56s cubic-bezier(0.83, 0, 0.17, 1),
+        opacity 0.28s ease
+      `;
+
+      expander.style.top = '0px';
+      expander.style.left = '0px';
+      expander.style.width = '100vw';
+      expander.style.height = '100vh';
+      expander.style.borderRadius = '0px';
+
+      setTimeout(() => {
+        labelEl.style.transition = 'opacity 0.18s ease';
+        codeEl.style.transition = 'opacity 0.18s ease';
+        labelEl.style.opacity = '1';
+        codeEl.style.opacity = '0.75';
+      }, 150);
+
+      // Swap the underlying view at the peak of full-screen coverage
+      setTimeout(() => {
+        if (typeof onCompleteCallback === 'function') {
+          onCompleteCallback();
+        }
+        window.scrollTo({ top: 0, behavior: 'instant' });
+      }, 540);
+
+      // Fade out the expanded portal to reveal the new view
+      setTimeout(() => {
+        expander.style.opacity = '0';
+      }, 690);
+
+      setTimeout(() => {
+        expander.classList.add('hidden');
+        isTransitioning = false;
+      }, 980);
+    }
+
+    /********************************************************************
+     * 3. 3-QUESTION QUIZ DEFINITIONS & COORDINATE SYSTEM
+     ********************************************************************/
+    const QUIZ_QUESTIONS = [
+      {
+        id: 'energy',
+        step: 'STEP 01 / 03',
+        axisLabel: 'AXIS 01: ENERGY & TEMPO',
+        title: 'What is your internal clock speed right now?',
+        subtitle: 'Select the kinetic tempo that mirrors your current pulse. Clicking any option expands the next coordinate.',
+        options: [
+          {
+            value: 'overdrive',
+            code: '01',
+            title: 'Static Overdrive',
+            tagline: '140+ BPM // High-Voltage Focus',
+            desc: 'Restless nocturnal momentum. Neon nerves, rapid cuts, overclocked synths, and razor-sharp precision.',
+            glyph: '⚡'
+          },
+          {
+            value: 'drift',
+            code: '02',
+            title: 'Midnight Drift',
+            tagline: '72 BPM // Liminal Slow-Burn',
+            desc: 'Empty 3:00 AM highways, sodium vapor streetlamps, weightless dissociation, and unhurried atmosphere.',
+            glyph: '◐'
+          },
+          {
+            value: 'velvet',
+            code: '03',
+            title: 'Velvet Focus',
+            tagline: '96 BPM // Hypnotic Architecture',
+            desc: 'Methodical, tactile immersion. Rain against glass, intricate systems, and deep intellectual absorption.',
+            glyph: '◈'
+          },
+          {
+            value: 'chaos',
+            code: '04',
+            title: 'Kinetic Chaos',
+            tagline: '175 BPM // Maximum Sensory Impact',
+            desc: 'Unfiltered adrenaline and industrial distortion. Breakneck pacing where hesitation is not an option.',
+            glyph: '✦'
+          }
+        ]
+      },
+      {
+        id: 'texture',
+        step: 'STEP 02 / 03',
+        axisLabel: 'AXIS 02: VISUAL & SONIC TEXTURE',
+        title: 'Choose the surface grain of your world.',
+        subtitle: 'What material aesthetic should coat the screen and speakers tonight?',
+        options: [
+          {
+            value: 'neon',
+            code: 'A',
+            title: 'Neon Rain & Analog Synth',
+            tagline: 'Wet Asphalt // Anamorphic Flare',
+            desc: 'warm Vangelis brass, rain-streaked windshields, CRT scanlines, and chrome reflections in the dark.',
+            glyph: '▤'
+          },
+          {
+            value: 'brutal',
+            code: 'B',
+            title: 'Raw Concrete & Brutalism',
+            tagline: 'Monolithic // Stark High-Contrast',
+            desc: 'Austere architectural scale, cavernous reverb, cold steel corridors, and uncompromising geometric form.',
+            glyph: '■'
+          },
+          {
+            value: 'tape',
+            code: 'C',
+            title: 'Warm Tape & Dust',
+            tagline: '35mm Celluloid // Vinyl Crackle',
+            desc: 'Worn magnetic tape saturation, intimate acoustic timber, sepia memories, and tactile handmade warmth.',
+            glyph: '◉'
+          },
+          {
+            value: 'glitch',
+            code: 'D',
+            title: 'Glitch & Cybernetics',
+            tagline: 'Datamosh // Neural Interface',
+            desc: 'Fractured digital artifacts, hyper-modern UI typography, IDM percussion, and uncanny virtual spaces.',
+            glyph: '⌘'
+          }
+        ]
+      },
+      {
+        id: 'gravity',
+        step: 'STEP 03 / 03',
+        axisLabel: 'AXIS 03: EMOTIONAL GRAVITY',
+        title: 'Where do you want your mind to land?',
+        subtitle: 'Final triangulation axis. Choose the emotional outcome of tonight’s session.',
+        options: [
+          {
+            value: 'solitude',
+            code: 'X',
+            title: 'Comforting Solitude',
+            tagline: 'Sanctuary // Quiet Introspection',
+            desc: 'Feeling peacefully alone in a vast universe. Works that wrap around you like a dark, quiet room.',
+            glyph: '◯'
+          },
+          {
+            value: 'puzzle',
+            code: 'Y',
+            title: 'Cerebral Labyrinth',
+            tagline: 'Labyrinthine // Mind-Bending',
+            desc: 'Unreliable narrators, ontological mysteries, and intricate mechanics that reward close inspection.',
+            glyph: '❖'
+          },
+          {
+            value: 'catharsis',
+            code: 'Z',
+            title: 'Cathartic Release',
+            tagline: 'Transcendent // Emotional Crescendo',
+            desc: 'Towering crescendos, devastating beauty, and endings that leave you staring at the ceiling.',
+            glyph: '▲'
+          },
+          {
+            value: 'adrenaline',
+            code: 'W',
+            title: 'Pure Adrenaline Flow',
+            tagline: 'Visceral // Reflex & Tension',
+            desc: 'White-knuckle momentum, razor-thin margins, and total flow-state immersion.',
+            glyph: '◢'
+          }
+        ]
+      }
+    ];
+
+    /********************************************************************
+     * 4. HYPER-SPECIFIC CURATED DATABASE (MOVIES, GAMES, ALBUMS)
+     ********************************************************************/
+    const DEFAULT_ITEMS_DB = [
+      // ==================== MOVIES ====================
+      {
+        id: 'mov-1',
+        category: 'movie',
+        title: 'Thief',
+        creator: 'Michael Mann',
+        year: '1981',
+        spec: '123 MIN // 35MM ANAMORPHIC NEON',
+        energy: 'overdrive',
+        texture: 'neon',
+        gravity: 'adrenaline',
+        tags: ['Neo-Noir', 'Tangerine Dream Score', 'Rain-Slicked Asphalt', 'Precision'],
+        why: 'Sparks showering off a thermal lance at 3:00 AM while Tangerine Dream’s pulsing sequencer synthesis drives a master safecracker through rain-drenched Chicago streets.'
+      },
+      {
+        id: 'mov-2',
+        category: 'movie',
+        title: 'La Haine',
+        creator: 'Mathieu Kassovitz',
+        year: '1995',
+        spec: '98 MIN // HIGH-CONTRAST B&W 35MM',
+        energy: 'chaos',
+        texture: 'brutal',
+        gravity: 'adrenaline',
+        tags: ['Monochrome Brutalism', 'Ticking Clock', 'Paris Banlieue', 'Kinetic Camera'],
+        why: 'Shot in razor-sharp black and white across concrete housing projects with a ticking-clock timestamp that builds unbearable kinetic pressure until the final second.'
+      },
+      {
+        id: 'mov-3',
+        category: 'movie',
+        title: 'Stalker',
+        creator: 'Andrei Tarkovsky',
+        year: '1979',
+        spec: '162 MIN // SEPIA TO MONOCHROME CELLULOID',
+        energy: 'drift',
+        texture: 'brutal',
+        gravity: 'puzzle',
+        tags: ['The Zone', 'Metaphysical Sci-Fi', 'Industrial Decay', 'Long Takes'],
+        why: 'Hypnotic tracking shots over submerged industrial ruins, mosses, and rusted railway tracks where silence and dripping water reshape your sense of time.'
+      },
+      {
+        id: 'mov-4',
+        category: 'movie',
+        title: 'Chungking Express',
+        creator: 'Wong Kar-wai',
+        year: '1994',
+        spec: '102 MIN // STEP-PRINTED NEON BLUR',
+        energy: 'drift',
+        texture: 'neon',
+        gravity: 'solitude',
+        tags: ['Step-Printing', 'Midnight Hong Kong', 'Urban Longing', 'Dream Pop'],
+        why: 'Step-printed smears of neon street food stalls and lovelorn insomniacs wandering through late-night Hong Kong convenience stores.'
+      },
+      {
+        id: 'mov-5',
+        category: 'movie',
+        title: 'Paris, Texas',
+        creator: 'Wim Wenders',
+        year: '1984',
+        spec: '145 MIN // RY COODER SLIDE GUITAR',
+        energy: 'drift',
+        texture: 'tape',
+        gravity: 'catharsis',
+        tags: ['Americana Void', 'Emerald Neon Booth', 'Slide Guitar', 'Devastating'],
+        why: 'Warm desert dust giving way to an emerald-green peep-show confession booth, scored by the loneliest acoustic slide guitar ever committed to magnetic tape.'
+      },
+      {
+        id: 'mov-6',
+        category: 'movie',
+        title: 'Pi (π)',
+        creator: 'Darren Aronofsky',
+        year: '1998',
+        spec: '84 MIN // HIGH-CONTRAST 16MM REVERSAL',
+        energy: 'overdrive',
+        texture: 'glitch',
+        gravity: 'puzzle',
+        tags: ['16mm High-Contrast', 'Breakbeat Math', 'Paranoid Genius', 'CRT Monitors'],
+        why: 'Pure black-and-white 16mm grain with zero gray tones—rapid-fire SnorriCam close-ups, clattering custom computer keyboards, and obsession with a 216-digit number.'
+      },
+      {
+        id: 'mov-7',
+        category: 'movie',
+        title: 'Ghost in the Shell',
+        creator: 'Mamoru Oshii',
+        year: '1995',
+        spec: '83 MIN // CEL ANIMATION & DIGITAL COMPOSITING',
+        energy: 'velvet',
+        texture: 'glitch',
+        gravity: 'puzzle',
+        tags: ['Cybernetic Philosophy', 'Kenji Kawai Choir', 'Rain City Montage', 'Existential'],
+        why: 'A three-minute wordless rain montage through flooded megacity canals where ancient Bulgarian choral harmony collides with cyborg consciousness.'
+      },
+      {
+        id: 'mov-8',
+        category: 'movie',
+        title: 'Drive My Car',
+        creator: 'Ryusuke Hamaguchi',
+        year: '2021',
+        spec: '179 MIN // NOCTURNAL HIGHWAY MEDITATION',
+        energy: 'velvet',
+        texture: 'tape',
+        gravity: 'catharsis',
+        tags: ['Red Saab 900', 'Cassette Rehearsal', 'Quiet Grief', 'Architecture'],
+        why: 'A cherry-red Saab 900 gliding silently through highway tunnels while a cassette tape plays multilingual theater lines in the calm of shared solitude.'
+      },
+      {
+        id: 'mov-9',
+        category: 'movie',
+        title: 'Tetsuo: The Iron Man',
+        creator: 'Shinya Tsukamoto',
+        year: '1989',
+        spec: '67 MIN // STOP-MOTION 16MM INDUSTRIAL',
+        energy: 'chaos',
+        texture: 'glitch',
+        gravity: 'adrenaline',
+        tags: ['Cyberpunk Body-Horror', '16mm Monochrome', 'Scrap Metal Percussion', 'Manic'],
+        why: 'Sixty-seven minutes of stop-motion monochrome lightning where human flesh fuses with scrap iron to the rhythm of hammered steel.'
+      },
+      {
+        id: 'mov-10',
+        category: 'movie',
+        title: 'Columbus',
+        creator: 'Kogonada',
+        year: '2017',
+        spec: '104 MIN // SYMMETRICAL ARCHITECTURAL FRAMES',
+        energy: 'velvet',
+        texture: 'brutal',
+        gravity: 'solitude',
+        tags: ['Modernist Architecture', 'Hammock Ambient Score', 'Symmetry', 'Healing'],
+        why: 'Static, geometrically balanced compositions celebrating modernist concrete and glass buildings while two strangers talk quietly about art and obligation.'
+      },
+      {
+        id: 'mov-11',
+        category: 'movie',
+        title: 'Blade Runner 2049',
+        creator: 'Denis Villeneuve',
+        year: '2017',
+        spec: '164 MIN // BRUTALIST MEGACITY & CS-80 SYNTH',
+        energy: 'drift',
+        texture: 'neon',
+        gravity: 'catharsis',
+        tags: ['Roger Deakins Chiaroscuro', 'Brutalist Megastructures', 'Hologram Rain', 'Snow'],
+        why: 'Colossal charcoal brutalist ziggurats pierced by holographic rain and wall-shaking Yamaha CS-80 synth brass.'
+      },
+      {
+        id: 'mov-12',
+        category: 'movie',
+        title: 'Uncut Gems',
+        creator: 'Safdie Brothers',
+        year: '2019',
+        spec: '135 MIN // 35MM ANAMORPHIC PANIC',
+        energy: 'chaos',
+        texture: 'neon',
+        gravity: 'adrenaline',
+        tags: ['Oneohtrix Point Never', 'Overlapping Dialogue', 'Diamond District', 'High Stakes'],
+        why: 'Relentless overlapping dialogue and gleaming opals underscored by cosmic 80s synth arpeggios that keep your heart rate pinned for two straight hours.'
+      },
+
+      // ==================== VIDEO GAMES ====================
+      {
+        id: 'gam-1',
+        category: 'game',
+        title: 'Return of the Obra Dinn',
+        creator: 'Lucas Pope',
+        year: '2018',
+        spec: '1-BIT MONOCHROME DITHER // DEDUCTION',
+        energy: 'velvet',
+        texture: 'tape',
+        gravity: 'puzzle',
+        tags: ['1-Bit Macintosh Shader', 'Forensic Deduction', 'Pocketwatch', 'Zero Handholding'],
+        why: 'Pure 1-bit black-and-white dithered rendering where you reconstruct sixty fates aboard an abandoned 1807 merchant ship using only audio flash-frames and pure logic.'
+      },
+      {
+        id: 'gam-2',
+        category: 'game',
+        title: 'SIGNALIS',
+        creator: 'rose-engine',
+        year: '2022',
+        spec: 'CRT PS1 SURVIVAL // RETRO-TECH DYSTOPIA',
+        energy: 'velvet',
+        texture: 'glitch',
+        gravity: 'catharsis',
+        tags: ['Cassette Futurism', 'CRT Scanlines', 'German-Japanese Sci-Fi', 'Melancholy'],
+        why: 'Tuning an analog radio transceiver inside a snowbound mining facility while Chopin nocturnes and industrial static echo through PS1-era low-poly corridors.'
+      },
+      {
+        id: 'gam-3',
+        category: 'game',
+        title: 'Control',
+        creator: 'Remedy Entertainment',
+        year: '2019',
+        spec: 'BRUTALIST METROIDVANIA // TELEKINESIS',
+        energy: 'overdrive',
+        texture: 'brutal',
+        gravity: 'puzzle',
+        tags: ['The Oldest House', 'Concrete Brutalism', 'New Weird', 'Destructible Physics'],
+        why: 'Exploring an infinitely shifting brutalist skyscraper in Manhattan where concrete walls ripple and typewriter memos classify impossible bureaucratic anomalies.'
+      },
+      {
+        id: 'gam-4',
+        category: 'game',
+        title: 'Katana ZERO',
+        creator: 'Askiisoft',
+        year: '2019',
+        spec: 'CHRONO-SLASH // VHS SYNTHWAVE',
+        energy: 'chaos',
+        texture: 'neon',
+        gravity: 'adrenaline',
+        tags: ['Time Manipulation', 'Instant Replay', 'VHS Tracking', 'One-Hit Precision'],
+        why: 'Slowing time to deflect bullets in a neon-drenched slum while your cassette Walkman clicks on before every lethal two-second room clear.'
+      },
+      {
+        id: 'gam-5',
+        category: 'game',
+        title: 'Kentucky Route Zero',
+        creator: 'Cardboard Computer',
+        year: '2020',
+        spec: 'MAGICAL REALIST NOCTURNE // 5 ACTS',
+        energy: 'drift',
+        texture: 'tape',
+        gravity: 'solitude',
+        tags: ['Southern Gothic', 'Midnight Highway', 'Vector Chiaroscuro', 'Ghostly'],
+        why: 'Driving an antique delivery truck down an unmapped underground highway at midnight where bluegrass hymns fade into glowing CRT computer terminals.'
+      },
+      {
+        id: 'gam-6',
+        category: 'game',
+        title: 'INSIDE',
+        creator: 'Playdead',
+        year: '2016',
+        spec: '3.5 HOUR MONOCHROME DYSTOPIAN DESCENT',
+        energy: 'drift',
+        texture: 'brutal',
+        gravity: 'catharsis',
+        tags: ['Near-Monochrome Palette', 'Wordless Storytelling', 'Concrete Bunkers', 'Sub-Bass'],
+        why: 'A wordless, desaturated sprint through rain-swept forests and flooded brutalist research vaults where the audio was recorded through an actual human skull.'
+      },
+      {
+        id: 'gam-7',
+        category: 'game',
+        title: 'Cyberpunk 2077: Phantom Liberty',
+        creator: 'CD Projekt Red',
+        year: '2023',
+        spec: 'NOCTURNAL CYBER-NOIR // RAY-TRACED RAIN',
+        energy: 'overdrive',
+        texture: 'neon',
+        gravity: 'adrenaline',
+        tags: ['Dogtown Ruins', 'Spy Thriller', 'Chrome & Rain', 'First-Person Immersion'],
+        why: 'Cruising through rain-slicked neon underpasses at 2:00 AM on a Yaiba Kusanagi motorcycle with dark synth radio echoing off concrete overpasses.'
+      },
+      {
+        id: 'gam-8',
+        category: 'game',
+        title: 'Hyper Demon',
+        creator: 'Sorath',
+        year: '2022',
+        spec: '360° FOV ARENA // LIQUID MONOCHROME SHADER',
+        energy: 'chaos',
+        texture: 'glitch',
+        gravity: 'adrenaline',
+        tags: ['180-Degree Rear Vision', 'Pure Flow State', 'Acoustic Industrial', 'Millisecond Reflex'],
+        why: 'A kaleidoscopic, near-monochrome 360-degree arena shooter that rewires your optic nerve and induces pure meditative flow state in 45-second bursts.'
+      },
+      {
+        id: 'gam-9',
+        category: 'game',
+        title: 'Outer Wilds',
+        creator: 'Mobius Digital',
+        year: '2019',
+        spec: '22-MINUTE SOLAR LOOP // ASTRO-ARCHAEOLOGY',
+        energy: 'velvet',
+        texture: 'tape',
+        gravity: 'catharsis',
+        tags: ['Campfire Banjo', 'Quantum Mechanics', 'Existential Wonder', 'Clockwork Solar System'],
+        why: 'Roasting a marshmallow beside a crackling campfire under a dying sun as every planet in a handcrafted clockwork solar system reveals its secret.'
+      },
+      {
+        id: 'gam-10',
+        category: 'game',
+        title: 'Citizen Sleeper',
+        creator: 'Jump Over The Age',
+        year: '2022',
+        spec: 'DICE-DRIVEN CYBER-NOIR // ORBITAL RUIN',
+        energy: 'drift',
+        texture: 'glitch',
+        gravity: 'solitude',
+        tags: ['Tabletop Dice Mechanics', 'Amos Roddy Ambient Score', 'Orbital Station', 'Tender Cyberpunk'],
+        why: 'Spending your daily dice rolls sharing warm noodles at a street stall on a decaying ring-station while ambient synth pads drift across the void.'
+      },
+      {
+        id: 'gam-11',
+        category: 'game',
+        title: 'Lorelei and the Laser Eyes',
+        creator: 'Simogo',
+        year: '2024',
+        spec: 'STARK B&W NOIR MANSION // NON-LINEAR PUZZLE',
+        energy: 'velvet',
+        texture: 'brutal',
+        gravity: 'puzzle',
+        tags: ['High-Contrast Black & White', 'Baroque Hotel', 'Cryptic Cinema', 'Notebook Required'],
+        why: 'A razor-sharp black-and-white European hotel filled with 150 interlocking cryptographic riddles, rotary telephones, and avant-garde camera angles.'
+      },
+      {
+        id: 'gam-12',
+        category: 'game',
+        title: 'Ghostrunner',
+        creator: 'One More Level',
+        year: '2020',
+        spec: 'CYBER-PARKOUR // DANIEL DELUXE DARKSYNTH',
+        energy: 'overdrive',
+        texture: 'glitch',
+        gravity: 'adrenaline',
+        tags: ['Wall-Running', 'Darksynth', 'Brutalist Megatower', 'Instant Restart'],
+        why: 'Wall-running across wet brutalist shafts inside Dharma Tower while pounding darksynth basslines lock your hands into rhythmic perfection.'
+      },
+
+      // ==================== ALBUMS ====================
+      {
+        id: 'alb-1',
+        category: 'album',
+        title: 'Untrue',
+        creator: 'Burial',
+        year: '2007',
+        spec: '136 BPM 2-STEP // VINYL RAIN & NIGHT BUS',
+        energy: 'drift',
+        texture: 'tape',
+        gravity: 'solitude',
+        tags: ['South London Rain', 'Pitch-Shifted Soul', '2-Step Garage', '3:00 AM Walk'],
+        why: 'Built from vinyl crackle, rain samples, lighter sparks, and pitch-shifted vocal ghosts—the definitive sound of walking home alone after the last train.'
+      },
+      {
+        id: 'alb-2',
+        category: 'album',
+        title: 'Confield',
+        creator: 'Autechre',
+        year: '2001',
+        spec: 'GENERATIVE MAX/MSP // FRACTURED ARCHITECTURAL IDM',
+        energy: 'velvet',
+        texture: 'glitch',
+        gravity: 'puzzle',
+        tags: ['Algorithmic Percussion', 'Monochrome Geometry', 'Non-Euclidean Rhythm', 'IDM'],
+        why: 'Rhythms that fold and unfold like shifting metallic origami—cold, hypnotic, and impossibly intricate on headphones.'
+      },
+      {
+        id: 'alb-3',
+        category: 'album',
+        title: 'Unknown Pleasures',
+        creator: 'Joy Division',
+        year: '1979',
+        spec: 'MARTIN HANNETT SPATIAL DELAY // POST-PUNK',
+        energy: 'drift',
+        texture: 'brutal',
+        gravity: 'catharsis',
+        tags: ['Pulsar Waveform Cover', 'Industrial Echo', 'High-Bass Hook', 'Stark Monochrome'],
+        why: 'Martin Hannett placed space between every drum hit so the record sounds like it is echoing inside an empty concrete elevator shaft at midnight.'
+      },
+      {
+        id: 'alb-4',
+        category: 'album',
+        title: 'R Plus Seven',
+        creator: 'Oneohtrix Point Never',
+        year: '2013',
+        spec: 'HYPER-REAL MIDI SCULPTURE // DIGITAL BRUTALISM',
+        energy: 'velvet',
+        texture: 'brutal',
+        gravity: 'puzzle',
+        tags: ['Uncanny Valley', 'Pipe Organ & Synth', 'Architectural Sound', 'Minimalist'],
+        why: 'Pristine digital brass, synthetic choirs, and brutalist silence arranged like an impossible virtual museum after hours.'
+      },
+      {
+        id: 'alb-5',
+        category: 'album',
+        title: 'Selected Ambient Works Volume II',
+        creator: 'Aphex Twin',
+        year: '1994',
+        spec: 'LUCID DREAM MICROTONAL DRONE // ANALOG TAPE',
+        energy: 'drift',
+        texture: 'tape',
+        gravity: 'puzzle',
+        tags: ['Subterranean Ambient', 'Lucid Dreaming', 'Warm Tape Hiss', 'Liminal Space'],
+        why: 'Cavernous, loop-based soundscapes inspired by lucid dreams that turn your room into a timeless, echoing subterranean chamber.'
+      },
+      {
+        id: 'alb-6',
+        category: 'album',
+        title: 'Hyperdrama',
+        creator: 'Justice',
+        year: '2024',
+        spec: '122 BPM // FRENCH ELECTRO & ANALOG OVERDRIVE',
+        energy: 'overdrive',
+        texture: 'neon',
+        gravity: 'adrenaline',
+        tags: ['Distorted Slap Bass', 'Arena Synth', 'Chrome Monochrome', 'Night Drive'],
+        why: 'Monolithic analog synth compression and razor-edged disco-industrial basslines engineered for maximum high-beams night driving.'
+      },
+      {
+        id: 'alb-7',
+        category: 'album',
+        title: 'F# A# ∞',
+        creator: 'Godspeed You! Black Emperor',
+        year: '1997',
+        spec: '63 MIN // TAPE LOOPS & ORCHESTRAL CRESCENDO',
+        energy: 'drift',
+        texture: 'tape',
+        gravity: 'catharsis',
+        tags: ['Post-Rock Monolith', 'Flattened Penny', 'Field Recordings', 'Cinematic'],
+        why: 'Train-track field recordings, ominous spoken-word monologues, and twenty-minute violin crescendos that feel like watching civilization from a hilltop.'
+      },
+      {
+        id: 'alb-8',
+        category: 'album',
+        title: 'Oil of Every Pearl’s Un-Insides',
+        creator: 'SOPHIE',
+        year: '2018',
+        spec: 'MONOMACHINE SYNTHESIS // INDUSTRIAL POP CATHARSIS',
+        energy: 'chaos',
+        texture: 'glitch',
+        gravity: 'catharsis',
+        tags: ['Metallic Sound Design', 'Latex & Chrome', 'Sub-Bass Shatter', 'Avant-Garde'],
+        why: 'Raw Elektron Monomachine waveforms sculpted into liquid chrome percussion alongside towering, transcendent ambient horizons.'
+      },
+      {
+        id: 'alb-9',
+        category: 'album',
+        title: 'Mezzanine',
+        creator: 'Massive Attack',
+        year: '1998',
+        spec: '86 BPM // NOCTURNAL TRIP-HOP & SUB-BASS',
+        energy: 'velvet',
+        texture: 'neon',
+        gravity: 'solitude',
+        tags: ['Black Beetle Cover', 'Dub Bassline', 'Paranoid Velvet', 'Headphone Test'],
+        why: 'The opening sub-bass rumble of "Angel" alone lowers the temperature in the room by five degrees—pure nocturnal velvet tension.'
+      },
+      {
+        id: 'alb-10',
+        category: 'album',
+        title: 'The Money Store',
+        creator: 'Death Grips',
+        year: '2012',
+        spec: 'INDUSTRIAL PUNK-RAP // OVERDRIVEN SAMPLE CHAOS',
+        energy: 'chaos',
+        texture: 'brutal',
+        gravity: 'adrenaline',
+        tags: ['Stark B&W Cover', 'Blown-Out Sub', 'Cyber-Punk Energy', 'Unrelenting'],
+        why: 'Jagged, blown-out synthesizer hooks and acoustic drum fury wrapped in one of the most iconic black-and-white album sleeves of the century.'
+      },
+      {
+        id: 'alb-11',
+        category: 'album',
+        title: 'Replica',
+        creator: 'Oneohtrix Point Never',
+        year: '2011',
+        spec: 'PLUNDERPHONIC VHS COLLAGE // JUNO-60 PADS',
+        energy: 'drift',
+        texture: 'glitch',
+        gravity: 'solitude',
+        tags: ['Late-Night TV Static', 'Looped Piano', 'Hypnagogic', 'Monochrome Skull'],
+        why: 'Micro-samples of 1980s television broadcast ghosts dissolved into warm Roland Juno-60 chords and late-night static.'
+      },
+      {
+        id: 'alb-12',
+        category: 'album',
+        title: 'Gesaffelstein — Aleph',
+        creator: 'Gesaffelstein',
+        year: '2013',
+        spec: '112 BPM // OBSIDIAN INDUSTRIAL TECHNO',
+        energy: 'overdrive',
+        texture: 'brutal',
+        gravity: 'adrenaline',
+        tags: ['French Dark Techno', 'Monolithic Kick', 'Chrome & Obsidian', 'Strobe'],
+        why: 'Surgical, pitch-black industrial techno where every snare drum cracks like high-voltage arc welding in a concrete bunker.'
+      }
+    ];
+
+    /********************************************************************
+     * 5. STATE MANAGEMENT & LOCALSTORAGE PERSISTENCE
+     ********************************************************************/
+    const STORAGE_KEYS = {
+      CUSTOM_ITEMS: 'vibe_engine_custom_items_v1',
+      SAVED_VAULT_IDS: 'vibe_engine_saved_vault_ids_v1'
+    };
+
+    let currentView = 'landing';
+    let quizStepIndex = 0;
+    let userAnswers = {
+      energy: null,
+      texture: null,
+      gravity: null
+    };
+    let frequencyOffset = 0; // Increments when user clicks "Alternate Frequency"
+    let activeCategoryFilter = 'all';
+    let activeVaultFilter = 'all';
+
+    let customItems = [];
+    let savedVaultIds = [];
+
+    function loadStateFromStorage() {
+      try {
+        const storedCustom = localStorage.getItem(STORAGE_KEYS.CUSTOM_ITEMS);
+        customItems = storedCustom ? JSON.parse(storedCustom) : [];
+      } catch (e) {
+        customItems = [];
+      }
+
+      try {
+        const storedVault = localStorage.getItem(STORAGE_KEYS.SAVED_VAULT_IDS);
+        savedVaultIds = storedVault ? JSON.parse(storedVault) : ['mov-3', 'gam-1', 'alb-1'];
+      } catch (e) {
+        savedVaultIds = ['mov-3', 'gam-1', 'alb-1'];
+      }
+      updateCountsUI();
+    }
+
+    function saveCustomItemsToStorage() {
+      try {
+        localStorage.setItem(STORAGE_KEYS.CUSTOM_ITEMS, JSON.stringify(customItems));
+      } catch (e) {}
+      updateCountsUI();
+    }
+
+    function saveVaultIdsToStorage() {
+      try {
+        localStorage.setItem(STORAGE_KEYS.SAVED_VAULT_IDS, JSON.stringify(savedVaultIds));
+      } catch (e) {}
+      updateCountsUI();
+    }
+
+    function getAllDatabaseItems() {
+      return [...customItems, ...DEFAULT_ITEMS_DB];
+    }
+
+    function updateCountsUI() {
+      const badge = document.getElementById('vault-count-badge');
+      if (badge) badge.textContent = savedVaultIds.length;
+
+      const totalDb = document.getElementById('total-db-count');
+      if (totalDb) totalDb.textContent = `${getAllDatabaseItems().length} ARTIFACTS`;
+    }
+
+    /********************************************************************
+     * 6. VIEW ROUTER & COORDINATE TRACKER
+     ********************************************************************/
+    function navigateTo(viewName) {
+      currentView = viewName;
+      const views = ['landing', 'quiz', 'results', 'add', 'vault'];
+      views.forEach(v => {
+        const el = document.getElementById(`view-${v}`);
+        if (el) {
+          if (v === viewName) {
+            el.classList.remove('hidden');
+            el.classList.remove('view-animate');
+            void el.offsetWidth;
+            el.classList.add('view-animate');
+          } else {
+            el.classList.add('hidden');
+          }
+        }
+      });
+
+      if (viewName === 'quiz') {
+        renderQuizStep();
+      } else if (viewName === 'results') {
+        renderResultsDashboard();
+      } else if (viewName === 'vault') {
+        renderVaultView();
+      } else if (viewName === 'add') {
+        prepopulateAddFormFromCurrentVibe();
+      }
+    }
+
+    function getVibeCoordinateCode() {
+      const q0 = QUIZ_QUESTIONS[0].options.find(o => o.value === userAnswers.energy);
+      const q1 = QUIZ_QUESTIONS[1].options.find(o => o.value === userAnswers.texture);
+      const q2 = QUIZ_QUESTIONS[2].options.find(o => o.value === userAnswers.gravity);
+
+      const c0 = q0 ? q0.code : '00';
+      const c1 = q1 ? q1.code : '?';
+      const c2 = q2 ? q2.code : '?';
+
+      return `VIBE-ID // ${c0}-${c1}-${c2}`;
+    }
+
+    function updateHeaderCoordinate() {
+      const code = getVibeCoordinateCode();
+      const headerEl = document.getElementById('header-vibe-coordinate');
+      const quizEl = document.getElementById('quiz-live-code');
+      if (headerEl) headerEl.textContent = code;
+      if (quizEl) quizEl.textContent = code;
+    }
+
+    /********************************************************************
+     * 7. QUIZ ENGINE & OPTION EXPANSION
+     ********************************************************************/
+    function startFreshQuiz() {
+      quizStepIndex = 0;
+      userAnswers = { energy: null, texture: null, gravity: null };
+      frequencyOffset = 0;
+      updateHeaderCoordinate();
+      navigateTo('quiz');
+    }
+
+    function stepBackQuiz() {
+      if (quizStepIndex > 0) {
+        playClickSound('D3', '32n');
+        quizStepIndex--;
+        renderQuizStep();
+      }
+    }
+
+    function renderQuizStep() {
+      const q = QUIZ_QUESTIONS[quizStepIndex];
+      if (!q) return;
+
+      document.getElementById('quiz-step-pill').textContent = q.step;
+      document.getElementById('quiz-axis-label').textContent = q.axisLabel;
+      document.getElementById('quiz-question-title').textContent = q.title;
+      document.getElementById('quiz-question-subtitle').textContent = q.subtitle;
+
+      const backBtn = document.getElementById('quiz-back-btn');
+      if (quizStepIndex > 0) {
+        backBtn.classList.remove('hidden');
+      } else {
+        backBtn.classList.add('hidden');
+      }
+
+      // Update Segmented Progress Bar
+      for (let i = 0; i < 3; i++) {
+        const seg = document.getElementById(`prog-seg-${i}`);
+        if (i <= quizStepIndex) {
+          seg.className = 'h-2 rounded-full bg-white transition-all duration-300';
+        } else {
+          seg.className = 'h-2 rounded-full bg-neutral-800 transition-all duration-300';
+        }
+      }
+
+      updateHeaderCoordinate();
+
+      // Render 4 Brutalist Option Cards
+      const grid = document.getElementById('quiz-options-grid');
+      grid.innerHTML = q.options.map((opt) => `
+        <button
+          type="button"
+          onclick="selectQuizOption(this, '${q.id}', '${opt.value}', '${opt.title.replace(/'/g, "\\'")}', '${opt.code}')"
+          class="quiz-option-card text-left p-6 sm:p-8 rounded-2xl border border-neutral-800 bg-neutral-950 flex flex-col justify-between min-h-[210px] group focus:outline-none focus:border-white cursor-pointer"
+        >
+          <div class="flex items-center justify-between gap-3 mb-6">
+            <span class="code-badge px-3 py-1 rounded-md border border-neutral-700 bg-neutral-900 font-mono text-xs font-bold text-white transition-colors">
+              CODE // ${opt.code}
+            </span>
+            <span class="font-mono text-2xl opacity-80 group-hover:scale-110 transition-transform">${opt.glyph}</span>
+          </div>
+
+          <div>
+            <span class="muted-sub font-mono text-xs uppercase tracking-widest text-neutral-400 block mb-1.5">
+              ${opt.tagline}
+            </span>
+            <h3 class="font-display font-extrabold text-2xl sm:text-3xl uppercase tracking-tight mb-2.5">
+              ${opt.title}
+            </h3>
+            <p class="muted-sub text-neutral-400 text-xs sm:text-sm leading-relaxed">
+              ${opt.desc}
+            </p>
+          </div>
+
+          <div class="mt-6 pt-4 border-t border-neutral-800/80 flex items-center justify-between font-mono text-xs">
+            <span class="muted-sub text-neutral-500">CLICK TO LOCK COORDINATE</span>
+            <span class="font-bold">SELECT →</span>
+          </div>
+        </button>
+      `).join('');
+    }
+
+    function selectQuizOption(buttonEl, questionId, value, titleText, codeText) {
+      userAnswers[questionId] = value;
+      updateHeaderCoordinate();
+
+      const isFinalStep = quizStepIndex >= QUIZ_QUESTIONS.length - 1;
+      const nextLabel = isFinalStep
+        ? `TRIANGULATING ${getVibeCoordinateCode()}`
+        : `LOCKED: ${titleText.toUpperCase()}`;
+      const nextCode = isFinalStep
+        ? 'GENERATING HYPER-SPECIFIC TRIAD'
+        : `AXIS 0${quizStepIndex + 2} // READY`;
+
+      triggerButtonExpansion(buttonEl, () => {
+        if (isFinalStep) {
+          frequencyOffset = 0;
+          activeCategoryFilter = 'all';
+          navigateTo('results');
+        } else {
+          quizStepIndex++;
+          renderQuizStep();
+        }
+      }, {
+        label: nextLabel,
+        code: nextCode,
+        theme: isFinalStep ? 'light' : 'dark'
+      });
+    }
+
+    function instantRandomVibe() {
+      const eOpts = QUIZ_QUESTIONS[0].options;
+      const tOpts = QUIZ_QUESTIONS[1].options;
+      const gOpts = QUIZ_QUESTIONS[2].options;
+
+      userAnswers.energy = eOpts[Math.floor(Math.random() * eOpts.length)].value;
+      userAnswers.texture = tOpts[Math.floor(Math.random() * tOpts.length)].value;
+      userAnswers.gravity = gOpts[Math.floor(Math.random() * gOpts.length)].value;
+
+      frequencyOffset = 0;
+      activeCategoryFilter = 'all';
+      updateHeaderCoordinate();
+      navigateTo('results');
+    }
+
+    /********************************************************************
+     * 8. TRIAD MATCHING ALGORITHM & RESULTS DASHBOARD
+     ********************************************************************/
+    function getBestPickForCategory(category, offset = 0) {
+      const pool = getAllDatabaseItems().filter(item => item.category === category);
+
+      // Score each item against user's 3-axis coordinates
+      const scored = pool.map(item => {
+        let score = 0;
+        if (item.energy === userAnswers.energy) score += 4;
+        if (item.texture === userAnswers.texture) score += 4;
+        if (item.gravity === userAnswers.gravity) score += 4;
+        if (item.isCustom) score += 1.5; // Prioritize user-added custom picks when relevant
+        return { item, score };
+      });
+
+      scored.sort((a, b) => b.score - a.score);
+      const selectedIndex = offset % scored.length;
+      return scored[selectedIndex].item;
+    }
+
+    function generateArchetypeTitle() {
+      const energyMap = {
+        overdrive: 'HIGH-VOLTAGE',
+        drift: 'LIMINAL MIDNIGHT',
+        velvet: 'HYPNOTIC VELVET',
+        chaos: 'KINETIC OVERCLOCK'
+      };
+      const textureMap = {
+        neon: 'NEON-NOIR',
+        brutal: 'BRUTALIST MONOLITH',
+        tape: 'ANALOG CELLULOID',
+        glitch: 'CYBERNETIC GLITCH'
+      };
+      const gravityMap = {
+        solitude: 'SANCTUARY',
+        puzzle: 'LABYRINTH',
+        catharsis: 'TRANSMISSION',
+        adrenaline: 'PROTOCOL'
+      };
+
+      const p1 = energyMap[userAnswers.energy] || 'MONOCHROME';
+      const p2 = textureMap[userAnswers.texture] || 'AESTHETIC';
+      const p3 = gravityMap[userAnswers.gravity] || 'FREQUENCY';
+      return `${p1} ${p2} ${p3}`;
+    }
+
+    function generateArchetypeDescription() {
+      const eObj = QUIZ_QUESTIONS[0].options.find(o => o.value === userAnswers.energy);
+      const tObj = QUIZ_QUESTIONS[1].options.find(o => o.value === userAnswers.texture);
+      const gObj = QUIZ_QUESTIONS[2].options.find(o => o.value === userAnswers.gravity);
+
+      if (!eObj || !tObj || !gObj) return 'Curated monochrome triad tuned to your current sensory coordinates.';
+      return `Tuned for a state of ${eObj.title.toLowerCase()} coated in ${tObj.title.toLowerCase()} textures, anchored by a pull toward ${gObj.title.toLowerCase()}. Below is your exact Film, Interactive World, and Sonic Record.`;
+    }
+
+    function renderResultsDashboard() {
+      // Fallback if user navigated directly without answering
+      if (!userAnswers.energy || !userAnswers.texture || !userAnswers.gravity) {
+        userAnswers = { energy: 'drift', texture: 'neon', gravity: 'solitude' };
+      }
+
+      updateHeaderCoordinate();
+      document.getElementById('result-coordinate-badge').textContent = getVibeCoordinateCode();
+      document.getElementById('result-frequency-cycle').textContent = `FREQ.CYCLE #0${frequencyOffset + 1}`;
+      document.getElementById('result-archetype-title').textContent = generateArchetypeTitle();
+      document.getElementById('result-archetype-desc').textContent = generateArchetypeDescription();
+
+      // Render Axis Pills Summary
+      const eObj = QUIZ_QUESTIONS[0].options.find(o => o.value === userAnswers.energy);
+      const tObj = QUIZ_QUESTIONS[1].options.find(o => o.value === userAnswers.texture);
+      const gObj = QUIZ_QUESTIONS[2].options.find(o => o.value === userAnswers.gravity);
+
+      document.getElementById('selected-axes-summary').innerHTML = `
+        <span class="text-neutral-500 mr-1">ACTIVE AXES:</span>
+        <span class="px-2.5 py-1 rounded bg-neutral-900 border border-neutral-700 text-white">01 // ${eObj ? eObj.title : ''}</span>
+        <span class="px-2.5 py-1 rounded bg-neutral-900 border border-neutral-700 text-white">02 // ${tObj ? tObj.title : ''}</span>
+        <span class="px-2.5 py-1 rounded bg-neutral-900 border border-neutral-700 text-white">03 // ${gObj ? gObj.title : ''}</span>
+      `;
+
+      // Get the Triad Picks
+      const moviePick = getBestPickForCategory('movie', frequencyOffset);
+      const gamePick = getBestPickForCategory('game', frequencyOffset);
+      const albumPick = getBestPickForCategory('album', frequencyOffset);
+
+      const triad = [moviePick, gamePick, albumPick].filter(Boolean);
+      const visibleItems = activeCategoryFilter === 'all'
+        ? triad
+        : triad.filter(item => item.category === activeCategoryFilter);
+
+      const grid = document.getElementById('triad-cards-grid');
+      if (activeCategoryFilter === 'all') {
+        grid.className = 'grid grid-cols-1 lg:grid-cols-3 gap-6';
+      } else {
+        grid.className = 'grid grid-cols-1 max-w-2xl mx-auto gap-6';
+      }
+
+      grid.innerHTML = visibleItems.map((item, idx) => renderArtifactCardHTML(item, idx)).join('');
+    }
+
+    function renderArtifactCardHTML(item, idx) {
+      const isSaved = savedVaultIds.includes(item.id);
+      const categoryMeta = {
+        movie: { code: '01 // CINEMA ARTIFACT', badge: 'FILM', creatorLabel: 'DIRECTOR' },
+        game: { code: '02 // INTERACTIVE WORLD', badge: 'GAME', creatorLabel: 'STUDIO' },
+        album: { code: '03 // SONIC RECORDING', badge: 'ALBUM', creatorLabel: 'ARTIST' }
+      }[item.category] || { code: '00 // ARTIFACT', badge: 'PICK', creatorLabel: 'CREATOR' };
+
+      return `
+        <article class="border border-neutral-800 hover:border-white bg-neutral-950 rounded-2xl p-6 sm:p-7 flex flex-col justify-between transition-all duration-200 relative group">
+          <div>
+            <!-- Top Card Bar -->
+            <div class="flex items-center justify-between gap-2 pb-4 mb-5 border-b border-neutral-800">
+              <div class="flex items-center gap-2">
+                <span class="font-mono text-xs text-neutral-400">${categoryMeta.code}</span>
+                ${item.isCustom ? `<span class="px-2 py-0.5 rounded bg-white text-black font-mono text-[10px] font-bold">CUSTOM</span>` : ''}
+              </div>
+              <span class="px-2.5 py-0.5 rounded border border-neutral-700 font-mono text-[11px] font-bold text-white">
+                ${categoryMeta.badge} // ${item.year}
+              </span>
+            </div>
+
+            <!-- Title & Creator -->
+            <div class="mb-5">
+              <div class="font-mono text-xs text-neutral-400 uppercase tracking-wider mb-1">
+                ${categoryMeta.creatorLabel}: <span class="text-white font-semibold">${escapeHtml(item.creator)}</span>
+              </div>
+              <h3 class="font-display font-extrabold text-2xl sm:text-3xl uppercase tracking-tight leading-tight">
+                ${escapeHtml(item.title)}
+              </h3>
+            </div>
+
+            <!-- Technical Spec Strip -->
+            <div class="p-3 rounded-xl bg-neutral-900/90 border border-neutral-800 font-mono text-xs text-neutral-200 mb-5 flex items-center justify-between">
+              <span class="truncate">${escapeHtml(item.spec)}</span>
+              <span class="text-neutral-500 ml-2">SPEC</span>
+            </div>
+
+            <!-- "Why It Fits Your Exact Vibe" Breakdown -->
+            <div class="mb-6">
+              <span class="font-mono text-[11px] uppercase tracking-widest text-neutral-400 block mb-2">
+                WHY IT FITS YOUR EXACT VIBE //
+              </span>
+              <p class="text-neutral-200 text-sm leading-relaxed border-l-2 border-white pl-3.5 py-0.5">
+                "${escapeHtml(item.why)}"
+              </p>
+            </div>
+
+            <!-- Aesthetic Tags -->
+            <div class="flex flex-wrap gap-1.5 mb-6">
+              ${(item.tags || []).map(tag => `
+                <span class="px-2.5 py-1 rounded-md bg-neutral-900 border border-neutral-800 font-mono text-[11px] text-neutral-300">
+                  #${escapeHtml(tag)}
+                </span>
+              `).join('')}
+            </div>
+          </div>
+
+          <!-- Card Footer Actions -->
+          <div class="pt-4 border-t border-neutral-800 flex items-center justify-between gap-2">
+            <button
+              onclick="toggleSaveToVault('${item.id}')"
+              class="flex-1 py-3 px-4 rounded-xl font-mono text-xs font-bold uppercase tracking-wider transition-all flex items-center justify-center gap-2 ${
+                isSaved
+                  ? 'bg-white text-black border-2 border-white'
+                  : 'bg-neutral-900 text-white border border-neutral-700 hover:border-white'
+              }"
+            >
+              <svg class="w-3.5 h-3.5" fill="${isSaved ? 'currentColor' : 'none'}" stroke="currentColor" viewBox="0 0 24 24">
+                <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M5 5a2 2 0 012-2h10a2 2 0 012 2v16l-7-3.5L5 21V5z"/>
+              </svg>
+              <span>${isSaved ? 'Saved in Vault' : 'Save to Vault'}</span>
+            </button>
+
+            <button
+              onclick="copySingleArtifact('${item.id}')"
+              title="Copy Artifact Dossier"
+              class="p-3 rounded-xl bg-neutral-900 border border-neutral-700 hover:border-white text-neutral-300 hover:text-white transition-colors"
+            >
+              <svg class="w-4 h-4" fill="none" stroke="currentColor" viewBox="0 0 24 24">
+                <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M8 16H6a2 2 0 01-2-2V6a2 2 0 012-2h8a2 2 0 012 2v2m-6 12h8a2 2 0 002-2v-8a2 2 0 00-2-2h-8a2 2 0 00-2 2v8a2 2 0 002 2z"/>
+              </svg>
+            </button>
+          </div>
+        </article>
+      `;
+    }
+
+    function setCategoryFilter(filter) {
+      playClickSound('F3', '32n');
+      activeCategoryFilter = filter;
+      ['all', 'movie', 'game', 'album'].forEach(tab => {
+        const btn = document.getElementById(`filter-tab-${tab}`);
+        if (btn) {
+          if (tab === filter) {
+            btn.className = 'filter-tab px-4 py-2 rounded-lg font-mono text-xs font-bold uppercase transition-all bg-white text-black';
+          } else {
+            btn.className = 'filter-tab px-4 py-2 rounded-lg font-mono text-xs font-bold uppercase transition-all text-neutral-400 hover:text-white';
+          }
+        }
+      });
+      renderResultsDashboard();
+    }
+
+    function rerollFrequency() {
+      frequencyOffset++;
+      renderResultsDashboard();
+      showToast(`Shifted to Alternate Frequency #0${frequencyOffset + 1}`);
+    }
+
+    /********************************************************************
+     * 9. CUSTOM PICK CREATOR & VAULT FUNCTIONS
+     ********************************************************************/
+    function updateFormPlaceholders() {
+      const selected = document.querySelector('input[name="category"]:checked')?.value || 'movie';
+      const creatorLabel = document.getElementById('label-creator');
+      const specLabel = document.getElementById('label-spec');
+      const titleInput = document.getElementById('input-title');
+      const creatorInput = document.getElementById('input-creator');
+      const specInput = document.getElementById('input-spec');
+
+      if (selected === 'movie') {
+        creatorLabel.textContent = '03 // DIRECTOR *';
+        specLabel.textContent = '05 // RUNTIME & VISUAL FORMAT *';
+        titleInput.placeholder = 'e.g., Wings of Desire';
+        creatorInput.placeholder = 'e.g., Wim Wenders';
+        specInput.placeholder = 'e.g., 128 MIN // MONOCHROME 35MM';
+      } else if (selected === 'game') {
+        creatorLabel.textContent = '03 // STUDIO / DEVELOPER *';
+        specLabel.textContent = '05 // GENRE & SESSION MOOD *';
+        titleInput.placeholder = 'e.g., Norco';
+        creatorInput.placeholder = 'e.g., Geography of Robots';
+        specInput.placeholder = 'e.g., SOUTHERN GOTHIC POINT & CLICK';
+      } else {
+        creatorLabel.textContent = '03 // RECORDING ARTIST *';
+        specLabel.textContent = '05 // BPM / SONIC TEXTURE *';
+        titleInput.placeholder = 'e.g., Laughing Stock';
+        creatorInput.placeholder = 'e.g., Talk Talk';
+        specInput.placeholder = 'e.g., TAPE SATURATION & SILENCE';
+      }
+    }
+
+    function prepopulateAddFormFromCurrentVibe() {
+      if (userAnswers.energy) {
+        document.getElementById('input-axis-energy').value = userAnswers.energy;
+      }
+      if (userAnswers.texture) {
+        document.getElementById('input-axis-texture').value = userAnswers.texture;
+      }
+      if (userAnswers.gravity) {
+        document.getElementById('input-axis-gravity').value = userAnswers.gravity;
+      }
+    }
+
+    function handleCustomPickSubmit(event) {
+      event.preventDefault();
+
+      const category = document.querySelector('input[name="category"]:checked')?.value || 'movie';
+      const title = document.getElementById('input-title').value.trim();
+      const creator = document.getElementById('input-creator').value.trim();
+      const year = document.getElementById('input-year').value.trim();
+      const spec = document.getElementById('input-spec').value.trim().toUpperCase();
+      const energy = document.getElementById('input-axis-energy').value;
+      const texture = document.getElementById('input-axis-texture').value;
+      const gravity = document.getElementById('input-axis-gravity').value;
+      const tagsRaw = document.getElementById('input-tags').value.trim();
+      const why = document.getElementById('input-why').value.trim();
+
+      if (!title || !creator || !why) return;
+
+      const tags = tagsRaw
+        .split(',')
+        .map(t => t.trim())
+        .filter(Boolean)
+        .slice(0, 5);
+
+      const newArtifact = {
+        id: `custom-${Date.now()}`,
+        category,
+        title,
+        creator,
+        year,
+        spec,
+        energy,
+        texture,
+        gravity,
+        tags: tags.length ? tags : ['Custom Pick', 'Monochrome Vault'],
+        why,
+        isCustom: true
+      };
+
+      const submitBtn = document.getElementById('submit-custom-pick-btn');
+
+      // Save into state & localStorage
+      customItems.unshift(newArtifact);
+      if (!savedVaultIds.includes(newArtifact.id)) {
+        savedVaultIds.unshift(newArtifact.id);
+      }
+      saveCustomItemsToStorage();
+      saveVaultIdsToStorage();
+
+      // Update active coordinates to match the newly added pick
+      userAnswers = { energy, texture, gravity };
+      frequencyOffset = 0;
+
+      // Reset form fields
+      document.getElementById('custom-pick-form').reset();
+
+      // Signature Full-Screen Button Expansion Transition into Results Dashboard
+      triggerButtonExpansion(submitBtn, () => {
+        navigateTo('results');
+        showToast(`"${newArtifact.title}" wired into Engine & Vault`);
+      }, {
+        label: `INJECTED // ${newArtifact.title.toUpperCase()}`,
+        code: 'SAVED TO ENGINE & VAULT',
+        theme: 'light'
+      });
+    }
+
+    function toggleSaveToVault(itemId) {
+      playClickSound('G3', '32n');
+      const idx = savedVaultIds.indexOf(itemId);
+      const item = getAllDatabaseItems().find(i => i.id === itemId);
+
+      if (idx > -1) {
+        savedVaultIds.splice(idx, 1);
+        showToast(`Removed "${item ? item.title : 'Artifact'}" from Vault`);
+      } else {
+        savedVaultIds.unshift(itemId);
+        showToast(`Saved "${item ? item.title : 'Artifact'}" to Personal Vault`);
+      }
+
+      saveVaultIdsToStorage();
+
+      if (currentView === 'results') {
+        renderResultsDashboard();
+      } else if (currentView === 'vault') {
+        renderVaultView();
+      }
+    }
+
+    function deleteCustomPick(itemId) {
+      playClickSound('C2', '16n');
+      customItems = customItems.filter(i => i.id !== itemId);
+      savedVaultIds = savedVaultIds.filter(id => id !== itemId);
+      saveCustomItemsToStorage();
+      saveVaultIdsToStorage();
+      renderVaultView();
+      showToast('Custom artifact purged from database');
+    }
+
+    function setVaultFilter(filter) {
+      playClickSound('E3', '32n');
+      activeVaultFilter = filter;
+      ['all', 'custom', 'movie', 'game', 'album'].forEach(tab => {
+        const btn = document.getElementById(`vault-tab-${tab}`);
+        if (btn) {
+          if (tab === filter) {
+            btn.className = 'vault-tab px-3.5 py-2 rounded-lg font-mono text-xs font-bold uppercase bg-white text-black';
+          } else {
+            btn.className = 'vault-tab px-3.5 py-2 rounded-lg font-mono text-xs font-bold uppercase text-neutral-400 hover:text-white';
+          }
+        }
+      });
+      renderVaultView();
+    }
+
+    function renderVaultView() {
+      const allItems = getAllDatabaseItems();
+      let vaultItems = allItems.filter(item => savedVaultIds.includes(item.id) || item.isCustom);
+
+      if (activeVaultFilter === 'custom') {
+        vaultItems = vaultItems.filter(item => item.isCustom);
+      } else if (['movie', 'game', 'album'].includes(activeVaultFilter)) {
+        vaultItems = vaultItems.filter(item => item.category === activeVaultFilter);
+      }
+
+      const grid = document.getElementById('vault-items-grid');
+      if (vaultItems.length === 0) {
+        grid.innerHTML = `
+          <div class="col-span-full border border-dashed border-neutral-700 rounded-2xl p-12 text-center">
+            <p class="font-mono text-xs uppercase tracking-widest text-neutral-400 mb-2">ARCHIVE EMPTY FOR THIS FILTER</p>
+            <h3 class="font-display text-2xl font-bold uppercase mb-4">No Saved Artifacts Found</h3>
+            <div class="flex flex-wrap justify-center gap-3">
+              <button onclick="triggerButtonExpansion(this, () => navigateTo('add'), { label: '+ ADD CUSTOM PICK', code: 'CREATE', theme: 'light' })"
+                      class="px-5 py-3 rounded-xl bg-white text-black font-mono text-xs font-bold uppercase">
+                + Add Custom Pick
+              </button>
+              <button onclick="triggerButtonExpansion(this, () => startFreshQuiz(), { label: 'START VIBE CHECK', code: 'QUIZ', theme: 'dark' })"
+                      class="px-5 py-3 rounded-xl border border-neutral-700 hover:border-white font-mono text-xs uppercase">
+                Take 3-Step Quiz
+              </button>
+            </div>
+          </div>
+        `;
+        return;
+      }
+
+      grid.innerHTML = vaultItems.map(item => {
+        const badgeLabel = item.category.toUpperCase();
+        return `
+          <div class="border border-neutral-800 bg-neutral-950 rounded-2xl p-6 flex flex-col justify-between">
+            <div>
+              <div class="flex items-center justify-between gap-2 pb-3 mb-4 border-b border-neutral-800">
+                <div class="flex items-center gap-2">
+                  <span class="px-2.5 py-0.5 rounded bg-neutral-900 border border-neutral-700 font-mono text-[11px] font-bold text-white">
+                    ${badgeLabel} // ${escapeHtml(item.year)}
+                  </span>
+                  ${item.isCustom ? `<span class="px-2 py-0.5 rounded bg-white text-black font-mono text-[10px] font-bold">USER ADDED</span>` : ''}
+                </div>
+
+                <button onclick="loadVibeFromItem(this, '${item.energy}', '${item.texture}', '${item.gravity}')"
+                        title="Launch Triad for this Vibe"
+                        class="font-mono text-[11px] text-neutral-400 hover:text-white underline">
+                  LOAD VIBE →
+                </button>
+              </div>
+
+              <div class="font-mono text-xs text-neutral-400 uppercase mb-1">${escapeHtml(item.creator)}</div>
+              <h3 class="font-display font-extrabold text-2xl uppercase tracking-tight mb-2">${escapeHtml(item.title)}</h3>
+              <div class="font-mono text-[11px] text-neutral-400 mb-4">${escapeHtml(item.spec)}</div>
+              <p class="text-neutral-300 text-xs sm:text-sm leading-relaxed border-l-2 border-neutral-600 pl-3 mb-4">
+                "${escapeHtml(item.why)}"
+              </p>
+            </div>
+
+            <div class="pt-4 border-t border-neutral-800 flex items-center justify-between gap-2">
+              <button onclick="toggleSaveToVault('${item.id}')"
+                      class="px-3.5 py-2 rounded-lg border border-neutral-700 hover:border-white font-mono text-xs text-neutral-300 hover:text-white">
+                ${savedVaultIds.includes(item.id) ? 'Remove Bookmark' : 'Bookmark'}
+              </button>
+              ${item.isCustom ? `
+                <button onclick="deleteCustomPick('${item.id}')"
+                        class="px-3.5 py-2 rounded-lg border border-neutral-800 hover:border-white font-mono text-xs text-neutral-400 hover:text-white">
+                  Delete Custom
+                </button>
+              ` : ''}
+            </div>
+          </div>
+        `;
+      }).join('');
+    }
+
+    function loadVibeFromItem(btnEl, energy, texture, gravity) {
+      userAnswers = { energy, texture, gravity };
+      frequencyOffset = 0;
+      activeCategoryFilter = 'all';
+      triggerButtonExpansion(btnEl, () => {
+        navigateTo('results');
+      }, {
+        label: 'TUNING SAVED COORDINATE',
+        code: getVibeCoordinateCode(),
+        theme: 'light'
+      });
+    }
+
+    /********************************************************************
+     * 10. CLIPBOARD & NON-BLOCKING TOAST UTILITIES
+     ********************************************************************/
+    function copyTextSafe(text) {
+      const ta = document.createElement('textarea');
+      ta.value = text;
+      ta.style.position = 'fixed';
+      ta.style.opacity = '0';
+      document.body.appendChild(ta);
+      ta.select();
+      try {
+        document.execCommand('copy');
+      } catch (e) {}
+      document.body.removeChild(ta);
+    }
+
+    function copySingleArtifact(itemId) {
+      const item = getAllDatabaseItems().find(i => i.id === itemId);
+      if (!item) return;
+      const text = `VIBE // ENGINE ARTIFACT\n${item.category.toUpperCase()}: ${item.title} (${item.year}) — ${item.creator}\nSPEC: ${item.spec}\nWHY: "${item.why}"`;
+      copyTextSafe(text);
+      showToast(`Copied "${item.title}" dossier to clipboard`);
+    }
+
+    function exportVaultToClipboard() {
+      const allItems = getAllDatabaseItems();
+      const saved = allItems.filter(item => savedVaultIds.includes(item.id) || item.isCustom);
+      const summary = saved.map(i => `• [${i.category.toUpperCase()}] ${i.title} (${i.year}) by ${i.creator} — ${i.spec}`).join('\n');
+      copyTextSafe(`VIBE // ENGINE — PERSONAL VAULT DOSSIER\n\n${summary}`);
+      showToast(`Copied ${saved.length} Vault records to clipboard`);
+    }
+
+    function showToast(message) {
+      const container = document.getElementById('toast-container');
+      if (!container) return;
+
+      const toast = document.createElement('div');
+      toast.className = 'pointer-events-auto border-2 border-white bg-black text-white px-4 py-3 rounded-xl shadow-2xl font-mono text-xs flex items-center justify-between gap-3 view-animate';
+      toast.innerHTML = `
+        <div class="flex items-center gap-2.5">
+          <span class="w-2 h-2 rounded-full bg-white"></span>
+          <span>${escapeHtml(message)}</span>
+        </div>
+        <span class="text-neutral-500 text-[10px]">OK</span>
+      `;
+      container.appendChild(toast);
+
+      setTimeout(() => {
+        toast.style.opacity = '0';
+        toast.style.transition = 'opacity 0.25s ease';
+        setTimeout(() => toast.remove(), 260);
+      }, 2800);
+    }
+
+    function escapeHtml(str) {
+      if (!str) return '';
+      return String(str)
+        .replace(/&/g, '&amp;')
+        .replace(/</g, '&lt;')
+        .replace(/>/g, '&gt;')
+        .replace(/"/g, '&quot;')
+        .replace(/'/g, '&#039;');
+    }
+
+    /********************************************************************
+     * 11. CUSTOM CURSOR FOLLOWER & INITIALIZATION
+     ********************************************************************/
+    function initCursorFollower() {
+      const ring = document.getElementById('cursor-ring');
+      if (!ring) return;
+
+      window.addEventListener('mousemove', (e) => {
+        ring.style.left = `${e.clientX}px`;
+        ring.style.top = `${e.clientY}px`;
+      });
+
+      document.addEventListener('mouseover', (e) => {
+        if (e.target.closest('button, a, label, input, select, textarea')) {
+          ring.style.width = '44px';
+          ring.style.height = '44px';
+          ring.style.backgroundColor = 'rgba(255, 255, 255, 0.14)';
+        } else {
+          ring.style.width = '28px';
+          ring.style.height = '28px';
+          ring.style.backgroundColor = 'transparent';
+        }
+      });
+    }
+
+    window.addEventListener('DOMContentLoaded', () => {
+      loadStateFromStorage();
+      initCursorFollower();
+      updateHeaderCoordinate();
+    });
+  </script>
+</body>
+</html>
